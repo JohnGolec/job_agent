@@ -1,0 +1,63 @@
+# ---------- What you're looking for ----------
+# Each query is run separately against the job boards. AppSec roles go by many
+# titles, so several are searched; add or remove to taste.
+searches:
+  - query: "application security engineer"
+    location: "United States"
+  - query: "appsec engineer"
+    location: "United States"
+  - query: "product security engineer"
+    location: "United States"
+  - query: "software security engineer"
+    location: "United States"
+  - query: "devsecops engineer"
+    location: "United States"
+
+remote_only: true             # only postings the boards mark as remote
+country: "us"
+date_posted: "week"           # JSearch options: all, today, 3days, week, month
+max_results_per_query: 20
+
+# Filters applied after search
+exclude_companies: []                # e.g. ["Acme LP"]; matches Acme, Acme L.P., Acme LP
+# Whole words in the title, ignoring case and punctuation ("vp" catches "VP, Security").
+# These keep out management roles and anything not fully remote.
+exclude_title_keywords:
+  - "manager"
+  - "management"
+  - "director"
+  - "head of"
+  - "vp"
+  - "vice president"
+  - "intern"
+  - "internship"
+  - "junior"
+  - "hybrid"
+  - "on-site"
+  - "onsite"
+max_age_days: 21              # skip postings older than this (company date if verified)
+
+# Claude checks each description against these and lists conflicts under
+# "Red Flags" (boards often mislabel hybrid jobs as remote, or leads as ICs).
+candidate_requirements: >
+  Individual contributor role in Application Security (no direct reports or people
+  management). Fully remote within the US, with no required office days.
+
+# ---------- Your resume ----------
+resume_path: "resume.docx"    # .docx, .pdf, .md or .txt
+
+# ---------- Output ----------
+tracker: "google"             # "google" for Google Sheets, "excel" for a local file
+
+# Google Sheets (see README → "Google Sheets setup")
+google_sheet: ""              # paste the sheet's URL here
+google_credentials: "google-service-account.json"
+
+# Excel (used when tracker: "excel")
+spreadsheet_path: "job_tracker.xlsx"
+
+tailoring_dir: "tailoring"    # full per-job resume notes go here as Markdown
+
+# ---------- Claude ----------
+model: "claude-sonnet-5-5"
+max_verify_steps: 6           # tool-call budget for the verification agent per job
