@@ -37,7 +37,8 @@ Keys you need:
 - **Adzuna** (optional): free at https://developer.adzuna.com
 
 Put your resume next to `main.py` and set `resume_path` in `config.yaml`, along with your
-searches and filters.
+searches and filters. To keep the resume in Google Drive instead, see "Resume in Google
+Drive" below.
 
 ## Google Sheets setup (one time, about 10 minutes)
 
@@ -61,6 +62,19 @@ On the first run the script adds a **Jobs** tab with headers, filters, a Status 
 and formatting. After that you can sort, filter and edit it from your phone or browser.
 Avoid renaming the **Jobs** tab, and leave the hidden **Key** column alone; it's how the
 script knows which jobs it has already added.
+
+## Resume in Google Drive (optional)
+
+`resume_path` can be a Google Drive or Google Docs link instead of a local file. Each run
+then reads the current version, so edits you make in Drive are picked up automatically.
+
+1. Finish the Google Sheets setup above (the same service account and the Google Drive
+   API are used).
+2. Open the resume in Drive, click **Share**, and add the service account's email as a
+   **Viewer**.
+3. Paste the file's link into `resume_path` in `config.yaml`.
+
+A Google Doc, or a .docx, .pdf, .md or .txt file stored in Drive, all work.
 
 ## Run
 

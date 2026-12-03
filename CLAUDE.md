@@ -1,7 +1,7 @@
 # Job Search Agent — context for Claude
 
-This project was designed and built in a claude.ai conversation; this file carries
-that context over. Read README.md for setup and usage.
+This project was designed and built in a claude.ai conversation and then brought up
+against the live APIs in Claude Code. Read README.md for setup and usage.
 
 ## The goal
 A personal job-search agent for an **Application Security individual-contributor role,
@@ -20,22 +20,50 @@ fully remote in the US**. Each run it:
 
 ## Decisions already made
 - Tracker is **Google Sheets** (`tracker: "google"` in config.yaml); Excel is the fallback.
+- The resume is read from **Google Drive**: `resume_path` is a Google Docs link, fetched
+  each run with the same service account (read-only Drive scope). Local files still work.
 - The user's "applied" tracking field is the **Date Applied** column (not "Posted",
   which would be confused with the posting dates). Rows turn green when it's filled.
 - Existing rows are **never overwritten**; dedup uses the hidden `Key` column
   (normalized company|title). Don't break this — the user edits Date Applied,
-  Status and My Notes by hand.
+  Status and My Notes by hand. Consequence: a row saved with bad data is never redone
+  unless the user deletes it, so don't save a job whose tailoring failed.
 - `exclude_companies` matches normalized names (Acme LP = Acme L.P. = Acme).
 - `exclude_title_keywords` are whole-word, punctuation-insensitive matches.
-- Model is set in config.yaml (`claude-sonnet-5-5`).
+- Model is set in config.yaml (`claude-sonnet-5-5`). Haiku 5.5 was considered and
+  rejected for now: the saving is a few dollars a month and tailoring quality matters most.
 
-## Status
-- Tested in a sandbox with mocked APIs (filters, dedup, ATS verification, agent loop,
-  both trackers, tailoring notes). **Not yet run against the live APIs.**
-- Next step: user adds `.env` keys, Google service-account JSON, sheet URL and resume,
-  then runs `python main.py --limit 3`. Expect to adjust JSearch field parsing or
-  gspread calls if live responses differ from what was assumed.
+## Learned from live runs
+- **JSearch** lives at `/search-v2`, and the job list is nested under `data.jobs`. The old
+  `/search` path returns 404. The free plan is 200 requests/month; each search uses
+  2 requests at `max_results_per_query: 20`, so a run costs about 10. v2 appears to
+  ignore `remote_jobs_only`; the local `remote_only` filter still applies. City and state
+  are often empty, so location falls back to `job_location`.
+- **Adzuna** descriptions are truncated to about 500 characters, and its remote flag is
+  just a keyword match. Its salary sometimes has min = max, probably an estimate.
+- **Claude output caps**: Sonnet 5.5 thinks by default and thinking counts against
+  `max_tokens`. At 1500 every tailoring reply was all thinking and no text. The caps are now
+  16000 (tailoring) and 8000 (each verification step). `suggest_tweaks` raises when no
+  JSON comes back, and main.py's per-job `except` then skips the job without saving it.
+- **Output buffering**: main.py line-buffers stdout so progress shows when piped. The user
+  runs `python main.py --limit 3 2>&1 | tee run.log` (`run.log` is gitignored); read
+  `run.log` when asked to review a run.
+- Many career sites render jobs with JavaScript, so "Couldn't check" is common.
+- A `--limit 3` run takes about 3 minutes and costs a few cents per job.
+
+## Status (as of 2026-10-13)
+- Working end to end against the live APIs: JSearch + Adzuna → verification → tailoring
+  → Google Sheet.
+- The resume in Google Drive was still mostly template placeholders, which dominates
+  every tailoring note and holds fit scores down. Filling it in is the user's next step.
+- Four sheet rows saved before the tailoring fix have no suggestions; the user was asked
+  to delete them so they get redone.
+- Open ideas, not done: tighten the tailoring prompt so `red_flags` lists only real
+  conflicts (it sometimes lists "no conflict" items); consider excluding Bright Vision
+  Technologies (repeat posts, never verifiable); consider `max_results_per_query: 10`
+  to halve JSearch usage.
 
 ## Conventions
 - Secrets live in `.env` and `google-service-account.json`; never commit or print them.
 - Keep the per-job save behavior so a crash mid-run loses nothing.
+- Several source files were shipped read-only; `chmod u+w` before editing.

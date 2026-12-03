@@ -196,7 +196,7 @@ have a budget of {cfg.get('max_verify_steps', 6)} tool calls. When done, call `r
     messages = [{"role": "user", "content": prompt}]
     for _ in range(cfg.get("max_verify_steps", 6) + 1):
         resp = client.messages.create(
-            model=cfg["model"], max_tokens=1500, tools=TOOLS, messages=messages,
+            model=cfg["model"], max_tokens=8000, tools=TOOLS, messages=messages,
         )
         messages.append({"role": "assistant", "content": resp.content})
         tool_uses = [b for b in resp.content if b.type == "tool_use"]

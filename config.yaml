@@ -2,15 +2,15 @@
 # Each query is run separately against the job boards. AppSec roles go by many
 # titles, so several are searched; add or remove to taste.
 searches:
-  - query: "application security engineer"
+  - query: "application security"
     location: "United States"
-  - query: "appsec engineer"
+  - query: "appsec"
     location: "United States"
-  - query: "product security engineer"
+  - query: "product security"
     location: "United States"
-  - query: "software security engineer"
+  - query: "software security"
     location: "United States"
-  - query: "devsecops engineer"
+  - query: "security engineer"
     location: "United States"
 
 remote_only: true             # only postings the boards mark as remote
@@ -44,13 +44,16 @@ candidate_requirements: >
   management). Fully remote within the US, with no required office days.
 
 # ---------- Your resume ----------
-resume_path: "resume.docx"    # .docx, .pdf, .md or .txt
+# A local file (.docx, .pdf, .md or .txt), or a Google Drive / Google Docs link.
+# For a link, share the file with the service account email as a Viewer
+# (see README → "Resume in Google Drive").
+resume_path: "resume.docx"
 
 # ---------- Output ----------
 tracker: "google"             # "google" for Google Sheets, "excel" for a local file
 
 # Google Sheets (see README → "Google Sheets setup")
-google_sheet: ""              # paste the sheet's URL here
+google_sheet: ""                                                   # paste the sheet's URL here
 google_credentials: "google-service-account.json"
 
 # Excel (used when tracker: "excel")

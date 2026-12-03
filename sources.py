@@ -73,17 +73,18 @@ def search_jsearch(query: str, location: str, cfg: dict) -> list[Job]:
     if cfg.get("remote_only"):
         params["remote_jobs_only"] = "true"
     r = requests.get(
-        "https://jsearch.p.rapidapi.com/search",
+        "https://jsearch.p.rapidapi.com/search-v2",
         headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": "jsearch.p.rapidapi.com"},
         params=params,
         timeout=30,
     )
     r.raise_for_status()
+    data = r.json().get("data") or []
     jobs = []
-    for d in r.json().get("data", []):
+    for d in (data.get("jobs", []) if isinstance(data, dict) else data):  # v2 nests the list
         lo, hi = d.get("job_min_salary"), d.get("job_max_salary")
         salary = f"{lo:,.0f}–{hi:,.0f} {d.get('job_salary_period') or ''}".strip() if lo and hi else ""
-        loc = ", ".join(x for x in (d.get("job_city"), d.get("job_state")) if x) or d.get("job_country", "")
+        loc = ", ".join(x for x in (d.get("job_city"), d.get("job_state")) if x) or d.get("job_location") or d.get("job_country", "")
         jobs.append(Job(
             source="JSearch",
             job_id=str(d.get("job_id")),

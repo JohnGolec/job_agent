@@ -21,6 +21,7 @@ from verifier import verify
 
 
 def main() -> None:
+    sys.stdout.reconfigure(line_buffering=True)  # show progress live when piped to tee or a log
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--limit", type=int, default=0, help="max new jobs to process this run")
@@ -32,7 +33,7 @@ def main() -> None:
         cfg = yaml.safe_load(f)
 
     client = Anthropic()  # reads ANTHROPIC_API_KEY
-    resume = load_resume(cfg["resume_path"])
+    resume = load_resume(cfg["resume_path"], cfg.get("google_credentials", "google-service-account.json"))
     tracker = open_tracker(cfg)
     seen = tracker.keys()
 

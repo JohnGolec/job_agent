@@ -7,3 +7,4 @@ python-dotenv
 python-docx
 pypdf
 gspread
+google-auth
