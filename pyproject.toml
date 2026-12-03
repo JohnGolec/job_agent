@@ -30,3 +30,12 @@ warn_unused_ignores = true
 module = ["yaml", "requests", "requests.*", "gspread", "gspread.*", "docx", "openpyxl", "openpyxl.*",
           "google.*", "dotenv", "pypdf"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 70   # application code was at 74% when this was set; CI fails if it drops below

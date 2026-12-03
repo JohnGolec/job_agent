@@ -314,14 +314,15 @@ Each run prints tokens and estimated cost per job and in total, and appends a li
 ```bash
 pip install -r requirements-dev.txt
 pytest -q                         # 180 tests, no network or API calls
+pytest -q --cov                   # with coverage (application code ~74%; CI fails below 70%)
 ruff check .                      # lint, including security rules (bandit-style S checks)
 mypy                              # type check
 pip-audit                         # known-vulnerable dependencies
 RUN_LIVE_TESTS=1 pytest -m live   # real-API prompt-injection checks (a few cents)
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests and `pip-audit` on
-every push. It has read-only permissions, uses no secrets, and pins actions to commit SHAs.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests with coverage, and
+`pip-audit` on every push. It has read-only permissions, uses no secrets, and pins actions to commit SHAs.
 
 ## Limitations
 

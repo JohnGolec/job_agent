@@ -112,7 +112,10 @@ fully remote in the US**. Each run it:
   `save_job`, behind code checks. The fixed pipeline stays the default (the user's daily
   runs). Sample run: 6 steps, about 35k tokens, same 3 rows as the pipeline.
 
-- **Engineering quality** (Stage 7): `requirements-dev.txt` (pytest, ruff, mypy, pip-audit);
+- **Engineering quality** (Stage 7): `requirements-dev.txt` (pytest, pytest-cov, ruff, mypy,
+  pip-audit). Coverage is configured in pyproject.toml: app code only, `fail_under = 70`, and
+  it was 74% when set. The gaps are main.py, tracker_google.py, the Excel tracker, the
+  verifier quick check and resume loading.
   ruff and mypy config are in pyproject.toml. CI is `.github/workflows/ci.yml` (read-only,
   no secrets, actions pinned to SHAs). `cache.py` caches search, ATS posting and ATS board
   JSON in `.cache/`; keys never enter cache keys. Every Claude call goes through

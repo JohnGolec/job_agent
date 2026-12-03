@@ -36,8 +36,8 @@ jobs:
       - name: Type check (mypy)
         run: mypy
 
-      - name: Tests (pytest)
-        run: pytest -q
+      - name: Tests with coverage (pytest-cov)
+        run: pytest -q --cov --cov-report=term
 
       - name: Dependency audit (pip-audit)
         run: pip-audit
