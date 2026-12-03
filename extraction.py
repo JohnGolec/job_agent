@@ -17,14 +17,17 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sources import Job
 from untrusted import STRONG_SIGNALS, UNTRUSTED_RULES, injection_signals, new_nonce, wrap
 
-EXTRACTION_VERSION = "extract-v1"
+EXTRACTION_VERSION = "extract-v2"
 
 RemotePolicy = Literal["remote", "hybrid", "onsite", "unspecified"]
 Seniority = Literal["entry", "mid", "senior", "staff", "principal", "lead", "manager", "director",
                     "executive", "unspecified"]
 SalaryPeriod = Literal["year", "month", "hour", "unspecified"]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
-SkillText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+# Long enough for real requirement phrases ("Bachelor's degree in Computer Science or a related
+# field, or equivalent experience" is ~85 characters; 80 rejected 5 of 14 jobs in a live run),
+# short enough to keep an injected payload from riding along in a field.
+SkillText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class _Strict(BaseModel):
@@ -56,7 +59,8 @@ class PostingRequirements(_Strict):
                     "onsite: office-based. unspecified: the text doesn't say.")
     salary_range: SalaryRange | None = Field(description="null if the posting states no pay")
     required_skills: list[SkillText] = Field(max_length=40, description="Must-have skills, tools, "
-                                             "certifications and experience, as short noun phrases")
+                                             "certifications and experience, as short noun phrases "
+                                             "(one requirement per item, ideally under 80 characters)")
     preferred_skills: list[SkillText] = Field(max_length=40, description="Nice-to-haves, same style")
     seniority: Seniority = Field(
         description="manager if the role has direct reports or people management, whatever the title; "

@@ -13,6 +13,7 @@ import sys
 
 from anthropic import Anthropic
 from dotenv import load_dotenv
+from pydantic import ValidationError
 
 import cache
 from budget import BudgetedClient, TokenBudget, log_usage
@@ -104,6 +105,9 @@ def main() -> None:
                   + (f", ~${spent - before[1]:.3f})" if spent is not None and before[1] is not None else ")"))
         except PermissionError:
             sys.exit(f"\nCan't write {tracker.describe()} — close it in Excel and run again.")
+        except ValidationError as e:  # model output outside a schema: say which fields, on one line
+            fields = "; ".join(f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors()[:3])
+            print(f"    ! {e.title} rejected ({e.error_count()} field(s) outside the schema): {redact(fields)}")
         except Exception as e:  # keep going if one job fails
             print(f"    ! error: {redact(e)}")
 
