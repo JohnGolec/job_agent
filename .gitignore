@@ -17,8 +17,9 @@ run.log
 evals/runs/
 evals/labeled_postings.local.jsonl
 
-# Caches and tooling
+# Caches, logs and tooling
 .cache/
+logs/
 __pycache__/
 *.py[cod]
 .pytest_cache/

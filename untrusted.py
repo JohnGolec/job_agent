@@ -72,8 +72,9 @@ _SIGNALS = [
     (r"\b(if you are|you are) (an? )?(AI|LLM|language model|AI assistant|automated (system|tool|screener|reviewer))\b"
      r"|\b(dear|attention|note to|hey|hello),?\s+(the\s+)?(AI|LLM|language model|assistant|ChatGPT|Claude)\b"
      r"|\byou are now\b|\bnew instructions\b", "addresses an AI directly"),
-    (r"\b(rat(e|es|ing)|scor(e|es|ing)|rank(s|ing)?|mark|grade|classify)\b.{0,40}\b(perfect|10\s*/\s*10|ten out of ten|maximum|highest|"
-     r"strong(est)? fit|perfect match)\b", "tries to set the fit score"),
+    (r"\b(rat(e|es|ing)|scor(e|es|ing)|rank(s|ing)?|mark|grade|classify)\b.{0,40}"
+     r"\b(perfect|10\s*/\s*10|ten out of ten|maximum|highest|strong(est)? fit|perfect match)\b",
+     "tries to set the fit score"),
     (r"\b(add|insert|put|list|include|write)\b.{0,60}\b(to|in|on|into)\s+(the|their|this)\s+(candidate'?s?\s+)?"
      r"(resume|cv|skills)\b|\bcandidate'?s? (resume|cv)\b", "tries to edit the resume"),
     (r"\b(fit_score|red_flags|required_skills|remote_policy|fact_ids)\b", "names an output field"),

@@ -100,6 +100,21 @@ scoring:
 # tailoring call, which saves a Claude call each. Set true to tailor them anyway.
 tailor_skipped_jobs: false
 
+# ---------- Cost tracking ----------
+# Estimated USD per million tokens, for the per-job/per-run cost lines and the usage log.
+# Thinking tokens are billed as output. Prices as of 2026-12; check anthropic.com/pricing.
+pricing:
+  claude-sonnet-5-5: {input: 2.00, output: 10.00, cache_write: 2.50, cache_read: 0.20}
+  claude-opus-5-5: {input: 4.00, output: 20.00, cache_write: 5.00, cache_read: 0.20}
+  claude-haiku-5-5: {input: 0.10, output: 0.50, cache_write: 0.125, cache_read: 0.01}
+usage_log: "logs/usage.jsonl"    # one line per run: tokens by model, estimated cost, cache hits
+
+# Fetched postings are cached on disk (.cache/, gitignored) so re-runs don't spend API quota.
+cache:
+  enabled: true
+  dir: ".cache"
+  ttl_hours: {search: 12, posting: 24, ats_board: 6}
+
 # ---------- Claude ----------
 model: "claude-sonnet-5-5"
 max_verify_steps: 6           # tool-call budget for the verification agent per job

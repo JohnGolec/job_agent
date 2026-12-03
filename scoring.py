@@ -45,13 +45,16 @@ DEFAULT_WEIGHTS: dict = {
     "thresholds": {"strong_fit": 8, "stretch": 5},
 }
 
-_STOPWORDS = set("""
-a an the and or of in on at to for with from by as is are be being your our their this that these those
-experience experienced hands hands-on strong solid deep proven working knowledge familiarity familiar
-understanding ability able skills skill background including include such e g eg etc plus preferred
-required requirement requirements must nice have having good great excellent expertise expert proficiency
-proficient years year yrs using use used similar related relevant equivalent across within one more least
-""".split())
+_STOPWORDS = frozenset({
+    "a", "an", "the", "and", "or", "of", "in", "on", "at", "to", "for", "with", "from", "by", "as", "is",
+    "are", "be", "being", "your", "our", "their", "this", "that", "these", "those", "experience", "experienced",
+    "hands", "hands-on", "strong", "solid", "deep", "proven", "working", "knowledge", "familiarity", "familiar",
+    "understanding", "ability", "able", "skills", "skill", "background", "including", "include", "such",
+    "e", "g", "eg", "etc", "plus", "preferred", "required", "requirement", "requirements", "must", "nice",
+    "have", "having", "good", "great", "excellent", "expertise", "expert", "proficiency", "proficient",
+    "years", "year", "yrs", "using", "use", "used", "similar", "related", "relevant", "equivalent", "across",
+    "within", "one", "more", "least",
+})
 _YEARS = re.compile(r"(\d+)\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\b", re.IGNORECASE)
 
 
@@ -118,7 +121,8 @@ class _Matcher:
             return ItemStatus(kind, phrase, "partial", f"you have {', '.join(sorted(set(known), key=str.lower))}; "
                                                        f"not {', '.join(sorted(set(unknown), key=str.lower))}")
         if unknown:
-            return ItemStatus(kind, phrase, "missing", f"not in your facts: {', '.join(sorted(set(unknown), key=str.lower))}")
+            missing = ", ".join(sorted(set(unknown), key=str.lower))
+            return ItemStatus(kind, phrase, "missing", f"not in your facts: {missing}")
         toks = _tokens(phrase)
         if not toks:
             return ItemStatus(kind, phrase, "met", f"{years_ok}nothing more specific asked")
@@ -154,7 +158,8 @@ def score_fit(reqs: PostingRequirements, facts: Facts, weights: dict | None = No
 
     # 1-2. Base score from coverage. With nothing listed, that half counts as neutral (0.5).
     rc, pc = _coverage(req, w["partial_credit"]), _coverage(pref, w["partial_credit"])
-    raw = w["weights"]["required"] * (0.5 if rc is None else rc) + w["weights"]["preferred"] * (0.5 if pc is None else pc)
+    raw = (w["weights"]["required"] * (0.5 if rc is None else rc)
+           + w["weights"]["preferred"] * (0.5 if pc is None else pc))
     rules = [Rule("base", 1 + 9 * raw,
                   f"required {_fmt_cov(req, rc)}, preferred {_fmt_cov(pref, pc)} "
                   f"(weights {w['weights']['required']}/{w['weights']['preferred']})")]
@@ -173,8 +178,9 @@ def score_fit(reqs: PostingRequirements, facts: Facts, weights: dict | None = No
         rules.append(Rule("remote policy unstated", -w["unspecified_remote_penalty"],
                           "the posting doesn't say whether it's remote"))
     floor = w.get("min_salary")
-    top = reqs.salary_range.max if reqs.salary_range else None
-    if floor and top is not None and reqs.salary_range.period == "year" and top < floor:
+    pay = reqs.salary_range
+    if floor and pay is not None and pay.max is not None and pay.period == "year" and pay.max < floor:
+        top = pay.max
         rules.append(Rule("pay below floor", -w["low_salary_penalty"], f"top of range {top:,.0f} < {floor:,.0f}"))
         flags.append(f"Pay tops out at {top:,.0f}, below your floor of {floor:,.0f}")
 

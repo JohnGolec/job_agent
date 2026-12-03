@@ -19,7 +19,17 @@ from datetime import date
 from pathlib import Path
 
 from ats import fetch_posting
-from evals.labels import MY_LABELS, SAMPLE_LABELS, VERDICTS, LabeledPosting, PostingIn, append_label, load_labels, next_id
+from evals.labels import (
+    MY_LABELS,
+    SAMPLE_LABELS,
+    VERDICTS,
+    LabeledPosting,
+    PostingIn,
+    append_label,
+    load_labels,
+    next_id,
+)
+
 
 def _ask(prompt: str, default: str = "", choices: tuple[str, ...] = ()) -> str:
     hint = f" [{'/'.join(choices)}]" if choices else (f" [{default}]" if default else "")
@@ -77,6 +87,7 @@ def main() -> None:
             description=description)
 
     verdict = args.verdict or _ask("Your verdict", choices=VERDICTS)
+    assert verdict in VERDICTS  # noqa: S101 (argparse choices / _ask enforce it; narrows the type)
     reason = args.reason or _ask("One-line reason")
     item = LabeledPosting(id=args.id or next_id(path, posting.company), added=date.today().isoformat(),
                           verdict=verdict, reason=reason, source=source, posting=posting)

@@ -15,7 +15,7 @@ def verdict_from_score(score: float, thresholds: dict) -> str:
 
 def confusion(pairs: list[tuple[str, str]]) -> dict[str, dict[str, int]]:
     """pairs are (your label, tool's verdict). Rows: your label; columns: the tool's."""
-    m = {a: {b: 0 for b in VERDICTS} for a in VERDICTS}
+    m: dict[str, dict[str, int]] = {a: dict.fromkeys(VERDICTS, 0) for a in VERDICTS}
     for label, pred in pairs:
         m[label][pred] += 1
     return m

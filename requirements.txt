@@ -5,7 +5,7 @@ openpyxl
 pyyaml
 python-dotenv
 python-docx
-pypdf
+pypdf>=6.21.4          # older versions have known vulnerabilities (pip-audit)
 gspread
 google-auth
 pydantic

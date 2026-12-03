@@ -20,13 +20,14 @@ from __future__ import annotations
 import ipaddress
 import socket
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import requests
 
 USER_AGENT = "job-agent/1.0 (personal job-search script)"
-UA_TOKEN = "job-agent"
+UA_TOKEN = "job-agent"  # noqa: S105 (the robots.txt user-agent token, not a secret)
 MAX_BYTES = 2_000_000
 MAX_REDIRECTS = 5
 _SECOND_LEVEL = {"co", "com", "org", "net", "gov", "ac", "edu"}  # e.g. example.co.uk
@@ -111,7 +112,7 @@ def check_url(url: str, allowed: list[str], blocked: list[str]) -> str:
 
 
 class SafeFetcher:
-    def __init__(self, allowed: list[str], blocked: list[str], session: requests.Session | None = None):
+    def __init__(self, allowed: list[str], blocked: list[str], session: Any = None):
         self.allowed, self.blocked = allowed, blocked
         self.session = session or requests.Session()
         self.session.headers["User-Agent"] = USER_AGENT
@@ -124,15 +125,15 @@ class SafeFetcher:
         p = urlsplit(url)
         origin = f"{p.scheme}://{p.netloc}"
         if origin not in self._robots:
-            rp: RobotFileParser | None = RobotFileParser()
+            rp: RobotFileParser | None = None
             try:
                 r = self._get(origin + "/robots.txt")
-                if r.status_code >= 500:
-                    rp = None  # server error: assume disallowed (RFC 9309)
-                elif r.status_code >= 400 or r.is_redirect:
-                    rp.parse([])  # no robots.txt: everything allowed
-                else:
-                    rp.parse(r.raw.read(500_000, decode_content=True).decode("utf-8", "replace").splitlines())
+                if r.status_code < 500:  # a server error means assume disallowed (RFC 9309)
+                    rp = RobotFileParser()
+                    if r.status_code >= 400 or r.is_redirect:
+                        rp.parse([])  # no robots.txt: everything allowed
+                    else:
+                        rp.parse(r.raw.read(500_000, decode_content=True).decode("utf-8", "replace").splitlines())
             except requests.RequestException:
                 rp = None
             self._robots[origin] = rp

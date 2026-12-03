@@ -43,7 +43,7 @@ class GoogleTracker:
             raise SystemExit(
                 f"Can't open the Google Sheet. Share it (Editor access) with the service account "
                 f"email in {creds} — it looks like ...@...iam.gserviceaccount.com."
-            )
+            ) from None
         try:
             self.ws = self.sh.worksheet(TAB)
         except gspread.exceptions.WorksheetNotFound:
@@ -117,7 +117,7 @@ class GoogleTracker:
         self.sh.batch_update({"requests": reqs})
 
     def keys(self) -> set[str]:
-        return {k for k in self.ws.col_values(COL["Key"])[1:] if k}
+        return {str(k) for k in self.ws.col_values(COL["Key"])[1:] if k}
 
     def add(self, job: Job, s: dict) -> None:
         row = build_row(job, s)

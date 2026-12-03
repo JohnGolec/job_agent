@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
+from cache import cached
 from safe_fetch import FetchBlocked, SafeFetcher, allowed_domains_for, check_url
 from sources import Job, _parse_dt
 from untrusted import UNTRUSTED_RULES, new_nonce, wrap
@@ -37,9 +38,14 @@ STATUSES = ("Verified", "Not found on company site", "Couldn't check")
 # ---------------- ATS lookups ----------------
 
 def ats_jobs(provider: str, board: str) -> list[dict]:
-    """Return [{title, url, posted, location}] from a public ATS board, or []."""
+    """Return [{title, url, posted, location}] from a public ATS board, or []. Cached briefly:
+    the quick check tries several guesses per company and the agent may look again."""
     if provider not in PROVIDERS or not _BOARD_NAME.match(board or "") or ".." in board:
         return []  # the board name goes into a URL path; the agent supplies it
+    return cached("ats_board", {"provider": provider, "board": board}, lambda: _ats_jobs(provider, board))
+
+
+def _ats_jobs(provider: str, board: str) -> list[dict]:
     try:
         if provider == "greenhouse":
             r = requests.get(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs", timeout=15)
@@ -77,7 +83,8 @@ def _board_guesses(job: Job) -> list[str]:
     words = re.findall(r"[a-z0-9]+", name)
     guesses = ["".join(words), "-".join(words)]
     if job.company_website:
-        host = urlparse(job.company_website if "//" in job.company_website else "//" + job.company_website).hostname or ""
+        site = job.company_website if "//" in job.company_website else "//" + job.company_website
+        host = urlparse(site).hostname or ""
         parts = host.removeprefix("www.").split(".")
         if parts and parts[0]:
             guesses.insert(0, parts[0])
@@ -152,7 +159,9 @@ TOOLS = [
                 "status": {"type": "string", "enum": ["Verified", "Not found on company site", "Couldn't check"]},
                 "company_url": {"type": "string", "description": "URL of the posting on the company's own site, or ''"},
                 "company_posted_date": {"type": "string", "description": "ISO date the company posted it, or ''"},
-                "notes": {"type": "string", "description": "One or two sentences on what you found, including any differences from the board listing (title, location, salary)."},
+                "notes": {"type": "string", "description": (
+                    "One or two sentences on what you found, including any differences from the board "
+                    "listing (title, location, salary).")},
             },
             "required": ["status", "company_url", "company_posted_date", "notes"],
         },
@@ -174,8 +183,9 @@ def _fetch_page(url: str, fetcher: SafeFetcher, nonce: str) -> str:
     links = []
     for a in soup.find_all("a", href=True)[:300]:
         label = " ".join(a.get_text(" ").split())[:80]
-        if label and any(w in (label + a["href"]).lower() for w in ("career", "job", "opening", "position", "join")):
-            links.append(f"{label} -> {requests.compat.urljoin(page.url, a['href'])}")
+        href = str(a["href"])
+        if label and any(w in (label + href).lower() for w in ("career", "job", "opening", "position", "join")):
+            links.append(f"{label} -> {requests.compat.urljoin(page.url, href)}")
     body = f"TEXT:\n{text}\n\nRELEVANT LINKS:\n" + "\n".join(links[:40])
     return f"Status {page.status}. Final URL: {page.url}\n" + wrap(body, "page", nonce)
 
@@ -220,7 +230,7 @@ def apply_report(job: Job, a: dict, allowed: list[str], blocked: list[str]) -> N
 
 
 def agent_verify(job: Job, client, cfg: dict) -> None:
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = datetime.now(UTC).date().isoformat()
     allowed = allowed_domains_for(job.company_website, cfg)
     blocked = cfg.get("fetch_blocked_domains", [])
     fetcher = SafeFetcher(allowed, blocked)
@@ -241,7 +251,7 @@ the company posted it. Note any differences from the board listing. fetch_page m
 open these domains and their subdomains: {', '.join(allowed)}. Be efficient: you have a
 budget of {cfg.get('max_verify_steps', 6)} tool calls. When done, call `report`."""
 
-    messages = [{"role": "user", "content": prompt}]
+    messages: list[dict] = [{"role": "user", "content": prompt}]
     for _ in range(cfg.get("max_verify_steps", 6) + 1):
         resp = client.messages.create(
             model=cfg["model"], max_tokens=8000, system=SYSTEM, tools=TOOLS, messages=messages,

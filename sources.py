@@ -13,11 +13,12 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import requests
 
+from cache import cached
 from redact import redact
 
 
@@ -52,7 +53,7 @@ class Job:
         d = self.company_posted or self.board_posted
         if not d:
             return None
-        return (datetime.now(timezone.utc) - d).days
+        return (datetime.now(UTC) - d).days
 
 
 def _parse_dt(value) -> datetime | None:
@@ -60,8 +61,8 @@ def _parse_dt(value) -> datetime | None:
         return None
     try:
         if isinstance(value, (int, float)):
-            return datetime.fromtimestamp(value, tz=timezone.utc)
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(timezone.utc)
+            return datetime.fromtimestamp(value, tz=UTC)
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(UTC)
     except (ValueError, OSError):
         return None
 
@@ -79,19 +80,24 @@ def search_jsearch(query: str, location: str, cfg: dict) -> list[Job]:
     }
     if cfg.get("remote_only"):
         params["remote_jobs_only"] = "true"
-    r = requests.get(
-        "https://jsearch.p.rapidapi.com/search-v2",
-        headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": "jsearch.p.rapidapi.com"},
-        params=params,
-        timeout=30,
-    )
-    r.raise_for_status()
-    data = r.json().get("data") or []
+
+    def fetch():
+        r = requests.get(
+            "https://jsearch.p.rapidapi.com/search-v2",
+            headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": "jsearch.p.rapidapi.com"},
+            params=params,
+            timeout=30,
+        )
+        r.raise_for_status()
+        return r.json()
+
+    data = cached("search", {"api": "jsearch", **params}, fetch).get("data") or []  # key not in the cache key
     jobs = []
     for d in (data.get("jobs", []) if isinstance(data, dict) else data):  # v2 nests the list
         lo, hi = d.get("job_min_salary"), d.get("job_max_salary")
         salary = f"{lo:,.0f}–{hi:,.0f} {d.get('job_salary_period') or ''}".strip() if lo and hi else ""
-        loc = ", ".join(x for x in (d.get("job_city"), d.get("job_state")) if x) or d.get("job_location") or d.get("job_country", "")
+        city_state = ", ".join(x for x in (d.get("job_city"), d.get("job_state")) if x)
+        loc = city_state or d.get("job_location") or d.get("job_country", "")
         jobs.append(Job(
             source="JSearch",
             job_id=str(d.get("job_id")),
@@ -113,21 +119,21 @@ def search_adzuna(query: str, location: str, cfg: dict) -> list[Job]:
     app_id, app_key = os.environ.get("ADZUNA_APP_ID"), os.environ.get("ADZUNA_APP_KEY")
     if not (app_id and app_key):
         return []
-    days = {"today": 1, "3days": 3, "week": 7, "month": 30}.get(cfg.get("date_posted"), 30)
-    r = requests.get(
-        f"https://api.adzuna.com/v1/api/jobs/{cfg.get('country', 'us')}/search/1",
-        params={
-            "app_id": app_id, "app_key": app_key, "what": query, "where": location,
-            "results_per_page": cfg.get("max_results_per_query", 20),
-            "max_days_old": days, "content-type": "application/json",
-        },
-        timeout=30,
-    )
-    if not r.ok:
-        # Not raise_for_status(): its message includes the URL, and the URL carries app_key.
-        raise requests.HTTPError(f"Adzuna returned HTTP {r.status_code}")
+    days = {"today": 1, "3days": 3, "week": 7, "month": 30}.get(str(cfg.get("date_posted")), 30)
+    public = {"what": query, "where": location, "results_per_page": cfg.get("max_results_per_query", 20),
+              "max_days_old": days, "content-type": "application/json"}
+    url = f"https://api.adzuna.com/v1/api/jobs/{cfg.get('country', 'us')}/search/1"
+
+    def fetch():
+        r = requests.get(url, params={"app_id": app_id, "app_key": app_key, **public}, timeout=30)
+        if not r.ok:
+            # Not raise_for_status(): its message includes the URL, and the URL carries app_key.
+            raise requests.HTTPError(f"Adzuna returned HTTP {r.status_code}")
+        return r.json()
+
+    payload = cached("search", {"api": "adzuna", "url": url, **public}, fetch)  # credentials not in the key
     jobs = []
-    for d in r.json().get("results", []):
+    for d in payload.get("results", []):
         lo, hi = d.get("salary_min"), d.get("salary_max")
         jobs.append(Job(
             source="Adzuna",
@@ -233,6 +239,4 @@ def _passes_filters(job: Job, cfg: dict) -> bool:
     if cfg.get("remote_only") and not job.remote:
         return False
     age = job.age_days()
-    if age is not None and age > cfg.get("max_age_days", 999):
-        return False
-    return True
+    return age is None or age <= cfg.get("max_age_days", 999)

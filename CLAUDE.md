@@ -112,11 +112,19 @@ fully remote in the US**. Each run it:
   `save_job`, behind code checks. The fixed pipeline stays the default (the user's daily
   runs). Sample run: 6 steps, about 35k tokens, same 3 rows as the pipeline.
 
+- **Engineering quality** (Stage 7): `requirements-dev.txt` (pytest, ruff, mypy, pip-audit);
+  ruff and mypy config are in pyproject.toml. CI is `.github/workflows/ci.yml` (read-only,
+  no secrets, actions pinned to SHAs). `cache.py` caches search, ATS posting and ATS board
+  JSON in `.cache/`; keys never enter cache keys. Every Claude call goes through
+  `budget.BudgetedClient`, which gives per-job and per-run token and cost lines plus
+  `logs/usage.jsonl`; prices are under `pricing:` in config. pypdf has a `>=6.21.4` floor
+  (pip-audit).
+
 ## Conventions
 - Secrets live in `.env` and `google-service-account.json`; never commit or print them.
   Pass exception text through `redact.redact()` before printing it.
 - Portfolio-hardening work happens in stages on branch `portfolio-hardening`; the user
   approves each stage before the next starts and before it is committed.
-- Tests: `.venv/bin/python -m pytest`.
+- Before committing: `.venv/bin/python -m pytest -q && .venv/bin/ruff check . && .venv/bin/mypy`.
 - Keep the per-job save behavior so a crash mid-run loses nothing.
 - Several source files were shipped read-only; `chmod u+w` before editing.

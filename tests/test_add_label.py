@@ -9,9 +9,9 @@ from evals.labels import load_labels
 
 def fake_get(payload):
     def get(url, params=None, timeout=None):
-        get.urls.append(url)
+        get.urls.append(url)  # type: ignore[attr-defined]
         return SimpleNamespace(raise_for_status=lambda: None, json=lambda: payload)
-    get.urls = []
+    get.urls = []  # type: ignore[attr-defined]
     return get
 
 

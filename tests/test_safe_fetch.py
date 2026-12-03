@@ -65,13 +65,17 @@ def test_allowed_domains_include_the_company_site_but_never_a_blocked_board():
     assert registrable_domain("jobs.acme.co.uk") == "acme.co.uk"
 
 
+class _Raw(io.BytesIO):
+    def read(self, n=-1, decode_content=True):  # mirrors urllib3: read(n, decode_content)
+        return super().read(n)
+
+
 class FakeResp:
     def __init__(self, status=200, body=b"", location=None):
         self.status_code, self.encoding = status, "utf-8"
         self.headers = {"location": location} if location else {}
         self.is_redirect = location is not None
-        self.raw = io.BytesIO(body)
-        self.raw.read = lambda n=-1, decode_content=True, _r=self.raw: io.BytesIO.read(_r, n)
+        self.raw = _Raw(body)
 
     def close(self):
         pass

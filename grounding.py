@@ -22,6 +22,7 @@ security program") can only be caught by rule 1/2 and the model's honesty.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -88,7 +89,7 @@ class Lexicon:
     def found_in(self, text: str) -> list[str]:
         return [t for t in self.terms if mentions(text, t, t in self.case_sensitive)]
 
-    def strip_from(self, text: str, extra: list[str] = ()) -> str:
+    def strip_from(self, text: str, extra: Sequence[str] = ()) -> str:
         """Remove known names, longest first, so 'OWASP Top 10' or 'ISO 27001' isn't
         mistaken for a metric by the number check."""
         for t in sorted([*self.terms, *extra], key=len, reverse=True):

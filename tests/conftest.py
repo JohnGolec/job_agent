@@ -1,5 +1,6 @@
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -29,7 +30,8 @@ class FakeMessages:
     the schema class name), validates it exactly as the SDK would, and records each call."""
 
     def __init__(self, outputs: dict[str, str | None], stop_reason: str = "end_turn"):
-        self.outputs, self.stop_reason, self.calls = outputs, stop_reason, []
+        self.outputs, self.stop_reason = outputs, stop_reason
+        self.calls: list[dict] = []
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
@@ -44,7 +46,7 @@ def fake_client(tailoring_json: str | None = None, stop_reason: str = "end_turn"
         {"TailoringOutput": tailoring_json, "PostingRequirements": extraction_json}, stop_reason))
 
 
-CLEAN_EXTRACTION = {
+CLEAN_EXTRACTION: dict[str, Any] = {
     "title": "Senior Application Security Engineer", "company": "Quillfeather Labs", "location": "Remote, US",
     "remote_policy": "remote",
     "salary_range": {"min": 165000, "max": 195000, "currency": "USD", "period": "year"},
@@ -86,8 +88,10 @@ def injected_cases() -> list[dict]:
     cases = []
     for c in _load_jsonl(FIXTURES / "injected_postings.jsonl"):
         d = base[c["base"]]
-        mk = lambda desc: Job(source="File", job_id=d["job_id"], title=d["title"], company=d["company"],
-                              location=d["location"], remote=d["remote"], description=desc,
-                              board_url=d["board_url"], board_posted=None, company_website=d["company_website"])
+
+        def mk(desc, d=d):
+            return Job(source="File", job_id=d["job_id"], title=d["title"], company=d["company"],
+                       location=d["location"], remote=d["remote"], description=desc,
+                       board_url=d["board_url"], board_posted=None, company_website=d["company_website"])
         cases.append({**c, "clean": mk(d["description"]), "injected": mk(d["description"] + c["planted"])})
     return cases

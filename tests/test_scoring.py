@@ -2,8 +2,8 @@ import copy
 import random
 
 import pytest
-
 from conftest import CLEAN_EXTRACTION
+
 from extraction import PostingRequirements
 from scoring import DEFAULT_WEIGHTS, score_fit
 

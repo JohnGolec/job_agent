@@ -1,6 +1,6 @@
 import pytest
-
 from conftest import injected_cases, sample_postings
+
 from untrusted import injection_signals, sanitize, wrap
 
 

@@ -7,8 +7,8 @@ injections is measured by test_injection_live.py (opt-in, uses the real API)."""
 import json
 
 import pytest
-
 from conftest import CLEAN_EXTRACTION, fake_client, injected_cases
+
 from extraction import extract_requirements
 from scoring import score_fit
 from tailor import score_fields, suggest_tweaks, write_tailoring_note

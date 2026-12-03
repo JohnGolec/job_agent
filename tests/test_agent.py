@@ -5,10 +5,10 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from conftest import CLEAN_EXTRACTION, REPO
 
 from agent import AgentRun
 from budget import BudgetedClient, TokenBudget
-from conftest import CLEAN_EXTRACTION, REPO
 from settings import load_config
 
 RESUME = "RESUME-PRIVATE-TEXT"
@@ -193,11 +193,11 @@ def test_already_tracked_jobs_are_left_out_and_saves_are_capped(cfg, facts, inve
 
 def test_fetch_posting_only_reads_official_ats_apis(cfg, facts, invented_output_json):
     def fake_get(url, params=None, timeout=None):
-        fake_get.urls.append(url)
+        fake_get.urls.append(url)  # type: ignore[attr-defined]
         return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
             "title": "Application Security Engineer", "company_name": "Acme", "location": {"name": "Remote - US"},
             "content": "&lt;p&gt;Own SAST.&lt;/p&gt;", "absolute_url": "https://boards.greenhouse.io/acme/jobs/1"})
-    fake_get.urls = []
+    fake_get.urls = []  # type: ignore[attr-defined]
     turns = [[call("fetch_posting", id_="a", url="https://www.linkedin.com/jobs/view/1"),
               call("fetch_posting", id_="b", url="http://169.254.169.254/latest/meta-data"),
               call("fetch_posting", id_="c", url="https://boards.greenhouse.io/acme/jobs/123")]]
@@ -207,7 +207,7 @@ def test_fetch_posting_only_reads_official_ats_apis(cfg, facts, invented_output_
     r = results_of(fake, 1)
     assert r[0]["is_error"] and r[1]["is_error"] and "official APIs" in r[0]["content"]
     assert not r[2]["is_error"] and "j1" in r[2]["content"]
-    assert fake_get.urls == ["https://boards-api.greenhouse.io/v1/boards/acme/jobs/123"]
+    assert fake_get.urls == ["https://boards-api.greenhouse.io/v1/boards/acme/jobs/123"]  # type: ignore[attr-defined]
 
 
 def test_verify_tool_is_hidden_when_verification_is_off(cfg, facts, invented_output_json):

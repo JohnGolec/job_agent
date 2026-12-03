@@ -14,19 +14,21 @@ import sys
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
+import cache
+from budget import BudgetedClient, TokenBudget, log_usage
 from extraction import extract_requirements
 from facts import load_usable_facts
 from redact import redact
+from scoring import score_fit
 from settings import load_config
 from sources import find_jobs
-from scoring import score_fit
 from tailor import load_resume, tailor_or_skip, write_tailoring_note
 from tracker import open_tracker
 from verifier import verify
 
 
 def main() -> None:
-    sys.stdout.reconfigure(line_buffering=True)  # show progress live when piped to tee or a log
+    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]  # show progress live when piped to tee or a log
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--limit", type=int, default=0, help="max new jobs to process this run")
@@ -34,6 +36,7 @@ def main() -> None:
     ap.add_argument("--local", default="auto",
                     help="personal overlay config (default: config.local.yaml next to --config, if present)")
     ap.add_argument("--no-local", action="store_true", help="don't load the personal overlay")
+    ap.add_argument("--no-cache", action="store_true", help="don't use or update the posting cache (.cache/)")
     ap.add_argument("--agent", action="store_true",
                     help="let Claude orchestrate the run with tools (see agent.py); --limit caps saved jobs")
     args = ap.parse_args()
@@ -47,7 +50,11 @@ def main() -> None:
         sys.exit("Set facts_path in your config (see examples/facts.yaml).")
     facts = load_usable_facts(cfg["facts_path"])
 
-    client = Anthropic()  # reads ANTHROPIC_API_KEY
+    cache.configure(cfg, enabled=not args.no_cache)
+    # Every Claude call goes through this wrapper, which counts tokens for the cost summary
+    # (and, in agent mode, enforces the token budget).
+    client = BudgetedClient(Anthropic(), TokenBudget(None))  # Anthropic() reads ANTHROPIC_API_KEY
+    pricing = cfg.get("pricing", {})
     resume = load_resume(cfg["resume_path"], cfg.get("google_credentials", "google-service-account.json"))
     tracker = open_tracker(cfg)
     seen = tracker.keys()
@@ -60,6 +67,8 @@ def main() -> None:
     jobs = [j for j in find_jobs(cfg) if j.key not in seen]
     if not jobs:
         print("No new postings matched your criteria.")
+        log_usage(cfg.get("usage_log"), {"mode": "pipeline", "jobs_added": 0, **client.budget.record(pricing),
+                                         "cache": cache.stats()})
         return
     if args.limit:
         jobs = jobs[: args.limit]
@@ -68,6 +77,7 @@ def main() -> None:
     added = 0
     for i, job in enumerate(jobs, 1):
         print(f"[{i}/{len(jobs)}] {job.title} — {job.company}")
+        before = (client.budget.used, client.budget.cost(pricing))
         try:
             if do_verify:
                 verify(job, client, cfg)
@@ -89,31 +99,47 @@ def main() -> None:
                 print(f"    ✗ rejected {r.kind} #{r.index}: {r.reason}")
             tracker.add(job, s)
             added += 1
+            spent = client.budget.cost(pricing)
+            print(f"    ({client.budget.used - before[0]:,} tokens"
+                  + (f", ~${spent - before[1]:.3f})" if spent is not None and before[1] is not None else ")"))
         except PermissionError:
             sys.exit(f"\nCan't write {tracker.describe()} — close it in Excel and run again.")
         except Exception as e:  # keep going if one job fails
             print(f"    ! error: {redact(e)}")
 
     print(f"\nDone. Added {added} jobs to {tracker.describe()}; notes in {cfg['tailoring_dir']}/")
+    print(f"Usage: {client.budget.describe(pricing)}; cache {cache.stats()['hits']} hits, "
+          f"{cache.stats()['misses']} misses")
+    log_usage(cfg.get("usage_log"), {"mode": "pipeline", "jobs_added": added, **client.budget.record(pricing),
+                                     "cache": cache.stats(), "versions": _versions()})
+
+
+def _versions() -> dict:
+    from agent import AGENT_PROMPT_VERSION
+    from extraction import EXTRACTION_VERSION
+    from tailor import PROMPT_VERSION
+    return {"tailor": PROMPT_VERSION, "extraction": EXTRACTION_VERSION, "agent": AGENT_PROMPT_VERSION}
 
 
 def run_agent(cfg, client, facts, resume, tracker, limit: int, do_verify: bool) -> None:
     from agent import AgentRun
-    from budget import BudgetedClient, TokenBudget
 
     cfg = {**cfg, "verify": do_verify}
-    run = AgentRun(BudgetedClient(client, TokenBudget(None)), cfg, facts, resume, tracker)
+    run = AgentRun(client, cfg, facts, resume, tracker)
     if limit:
         run.limits["max_jobs"] = limit
     run.client.budget.limit = run.limits["token_budget"]
     print(f"Agent mode: up to {run.limits['max_jobs']} jobs, {run.limits['max_steps']} steps, "
           f"{run.limits['token_budget']:,} tokens, {run.limits['max_searches']} searches\n")
     run.run()
-    b = run.client.budget
+    b, pricing = run.client.budget, cfg.get("pricing", {})
     print(f"\nStopped ({run.stop_reason}) after {run.steps} steps. Saved {run.saved_count()} jobs to "
-          f"{tracker.describe()}; {b.used:,} tokens in {b.calls} Claude calls.")
+          f"{tracker.describe()}; {b.describe(pricing)}.")
     if run.summary:
         print(f"Agent's summary: {run.summary}")
+    log_usage(cfg.get("usage_log"), {"mode": "agent", "jobs_added": run.saved_count(), "steps": run.steps,
+                                     "stop_reason": run.stop_reason, **b.record(pricing),
+                                     "cache": cache.stats(), "versions": _versions()})
 
 
 if __name__ == "__main__":

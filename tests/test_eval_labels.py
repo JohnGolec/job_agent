@@ -1,10 +1,11 @@
 import json
+from typing import Any
 
 import pytest
 
 from evals.labels import SAMPLE_LABELS, VERDICTS, LabeledPosting, append_label, load_labels, next_id
 
-ITEM = {"id": "acme-1", "verdict": "skip", "reason": "Hybrid.",
+ITEM: dict[str, Any] = {"id": "acme-1", "verdict": "skip", "reason": "Hybrid.",
         "posting": {"title": "AppSec Engineer", "company": "Acme", "description": "Do security."}}
 
 

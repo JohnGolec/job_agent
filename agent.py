@@ -28,8 +28,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from ats import fetch_posting as ats_fetch_posting
 from ats import is_ats_url
@@ -240,6 +241,8 @@ class AgentRun:
         st = self._state(job_id)
         if st.score is None:
             raise ToolError("call score_fit first")
+        if st.reqs is None:  # can't happen: score_fit needs it
+            raise ToolError("call extract_requirements first")
         st.record = tailor_or_skip(st.job, self.resume, self.facts, st.reqs, st.score, self.client, self.cfg)
         write_tailoring_note(st.job, st.record, self.cfg["tailoring_dir"])
         r = st.record
@@ -258,6 +261,8 @@ class AgentRun:
         if st.record is None:
             if st.score.verdict != "skip":
                 raise ToolError("call draft_resume_changes first")
+            if st.reqs is None:
+                raise ToolError("call extract_requirements first")
             st.record = tailor_or_skip(st.job, self.resume, self.facts, st.reqs, st.score, self.client, self.cfg)
             write_tailoring_note(st.job, st.record, self.cfg["tailoring_dir"])
         if st.job.key in self.seen:
@@ -303,7 +308,8 @@ class AgentRun:
                                max_jobs=self.limits["max_jobs"])
         messages: list[dict] = [{"role": "user", "content":
                                  "Start the job search. Suggested searches from the config: "
-                                 + "; ".join(f"{s['query']} ({s.get('location', '')})" for s in self.cfg.get("searches", []))
+                                 + "; ".join(f"{s['query']} ({s.get('location', '')})"
+                                             for s in self.cfg.get("searches", []))
                                  + ("\nSample mode: every search returns the same postings file, whatever the "
                                     "query, so one search is enough." if self.cfg.get("postings_file") else "")
                                  + f"\n{self._budget_line()}"}]

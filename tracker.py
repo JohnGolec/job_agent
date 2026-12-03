@@ -101,7 +101,7 @@ class ExcelTracker:
         ws = self.ws
         ws.title = "Jobs"
         ws.append(HEAD)
-        for i, (h, w) in enumerate(COLUMNS, 1):
+        for i, (_h, w) in enumerate(COLUMNS, 1):
             c = ws.cell(row=1, column=i)
             c.font = Font(bold=True, color="FFFFFF")
             c.fill = PatternFill("solid", fgColor="1F3864")

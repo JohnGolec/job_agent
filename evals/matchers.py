@@ -10,8 +10,9 @@ stay in evals/runs/ for --diff.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from extraction import extract_requirements
 from facts import Facts

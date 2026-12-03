@@ -15,9 +15,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from evals.labels import MY_LABELS, SAMPLE_LABELS, LabeledPosting, load_labels
@@ -37,9 +38,14 @@ def _sha256(path: str | Path) -> str:
 
 
 def _git() -> dict:
+    git = shutil.which("git")
+
     def run(*cmd):
-        try:
-            return subprocess.run(["git", *cmd], cwd=REPO, capture_output=True, text=True, timeout=10).stdout.strip()
+        if not git:
+            return ""
+        try:  # fixed git subcommands, no shell, no user input
+            return subprocess.run([git, *cmd], cwd=REPO, capture_output=True,  # noqa: S603
+                                  text=True, timeout=10).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             return ""
     return {"commit": run("rev-parse", "--short", "HEAD"), "dirty": bool(run("status", "--porcelain"))}
@@ -48,7 +54,7 @@ def _git() -> dict:
 def evaluate(labels: list[LabeledPosting], matcher: str, ctx: Context, meta: dict, progress=print) -> dict:
     """Score every labeled posting and return the run record (not yet saved)."""
     fn = MATCHERS[matcher]
-    started = datetime.now(timezone.utc)
+    started = datetime.now(UTC)
     items = []
     for n, lp in enumerate(labels, 1):
         progress(f"[{n}/{len(labels)}] {lp.posting.title} — {lp.posting.company}")
@@ -65,7 +71,7 @@ def evaluate(labels: list[LabeledPosting], matcher: str, ctx: Context, meta: dic
     return {
         "run_id": f"{started.strftime('%Y-%m-%dT%H-%M-%S')}_{matcher}_{meta['labels']['name']}",
         "started_at": started.isoformat(timespec="seconds"),
-        "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "matcher": matcher,
         "model": ctx.cfg["model"],
         "extraction_model": ctx.cfg.get("extraction_model") or ctx.cfg["model"],
@@ -110,7 +116,12 @@ def format_diff(a: dict, b: dict) -> str:
         j = bi.get(i["id"])
         if j and i.get("predicted") != j.get("predicted"):
             changed += 1
-            mark = "fixed" if j.get("predicted") == j["label"] else "broke" if i.get("predicted") == i["label"] else "changed"
+            if j.get("predicted") == j["label"]:
+                mark = "fixed"
+            elif i.get("predicted") == i["label"]:
+                mark = "broke"
+            else:
+                mark = "changed"
             lines.append(f"  {mark:7} {i['id']}: you {i['label']}; {i.get('predicted')} -> {j.get('predicted')}")
     lines.append(f"{changed} posting(s) changed verdict." if changed else "No verdicts changed.")
     return "\n".join(lines)
@@ -124,7 +135,7 @@ def _find_run(ref: str, runs: list[dict]) -> dict:
 
 
 def main() -> None:
-    sys.stdout.reconfigure(line_buffering=True)
+    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mine", action="store_true", help="your private labels and config.local.yaml")
     ap.add_argument("--labels", help="a labels file (overrides --mine's default file)")
@@ -145,6 +156,8 @@ def main() -> None:
     from anthropic import Anthropic
     from dotenv import load_dotenv
 
+    import cache
+    from budget import BudgetedClient, TokenBudget, log_usage
     from facts import load_usable_facts
     from settings import load_config
     from tailor import load_resume
@@ -164,10 +177,16 @@ def main() -> None:
     meta = {"labels": {"name": "mine" if args.mine else "sample", "file": labels_path.name,
                        "count": len(labels), "sha256": _sha256(labels_path)},
             "facts_sha256": _sha256(cfg["facts_path"]), "git": _git()}
-    run = evaluate(labels, args.matcher, Context(Anthropic(), cfg, facts, resume), meta)
+    cache.configure(cfg)
+    client = BudgetedClient(Anthropic(), TokenBudget(None))
+    pricing = cfg.get("pricing", {})
+    run = evaluate(labels, args.matcher, Context(client, cfg, facts, resume), meta)
+    run["usage"] = client.budget.record(pricing)
     path = save_run(run)
     print("\n" + format_report(run))
-    print(f"\nSaved {path.relative_to(REPO)}")
+    print(f"\nUsage: {client.budget.describe(pricing)}")
+    print(f"Saved {path.relative_to(REPO)}")
+    log_usage(cfg.get("usage_log"), {"mode": "eval", "run_id": run["run_id"], **run["usage"]})
 
 
 if __name__ == "__main__":

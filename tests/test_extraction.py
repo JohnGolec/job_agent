@@ -2,9 +2,9 @@ import copy
 import json
 
 import pytest
+from conftest import CLEAN_EXTRACTION, fake_client, injected_cases
 from pydantic import ValidationError
 
-from conftest import CLEAN_EXTRACTION, fake_client, injected_cases
 from extraction import SYSTEM, PostingRequirements, build_request, extract_requirements
 
 CFG = {"model": "claude-sonnet-5-5"}
@@ -18,7 +18,7 @@ def variant(**changes):
 
 def test_clean_extraction_validates():
     r = PostingRequirements.model_validate(CLEAN_EXTRACTION)
-    assert r.remote_policy == "remote" and r.salary_range.max == 195000
+    assert r.remote_policy == "remote" and r.salary_range is not None and r.salary_range.max == 195000
 
 
 @pytest.mark.parametrize("bad", [

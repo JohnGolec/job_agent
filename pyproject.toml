@@ -2,3 +2,31 @@
 pythonpath = ["."]
 testpaths = ["tests"]
 markers = ["live: calls the real Claude API (opt-in: RUN_LIVE_TESTS=1)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = [".venv", "tailoring", "output"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade, simplify, bandit-style security checks
+select = ["F", "E", "W", "I", "B", "UP", "SIM", "S"]
+ignore = [
+  "E731",   # small lambdas are used deliberately for one-line helpers
+  "SIM108", # ternaries aren't always clearer
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S311", "E501"]   # asserts, fake secrets, random, long fixtures
+
+[tool.mypy]
+python_version = "3.13"
+files = ["."]
+exclude = ["^\\.venv/", "^tailoring/", "^output/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+# Third-party packages without bundled type information (stubs would be extra dependencies).
+[[tool.mypy.overrides]]
+module = ["yaml", "requests", "requests.*", "gspread", "gspread.*", "docx", "openpyxl", "openpyxl.*",
+          "google.*", "dotenv", "pypdf"]
+ignore_missing_imports = true

@@ -1,9 +1,9 @@
 import json
 
 import pytest
+from conftest import fake_client
 from pydantic import ValidationError
 
-from conftest import fake_client
 from tailor import PROMPT_VERSION, suggest_tweaks, write_tailoring_note
 from tracker import build_row
 
@@ -71,8 +71,9 @@ def test_tracker_explains_when_everything_was_rejected(job, facts, reqs, invente
 
 
 def test_skip_jobs_are_not_tailored(job, facts, invented_output_json):
-    from extraction import PostingRequirements
     from conftest import CLEAN_EXTRACTION
+
+    from extraction import PostingRequirements
     from scoring import score_fit
     from tailor import tailor_or_skip
 

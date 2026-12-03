@@ -6,12 +6,12 @@ Compares each injected posting's extraction with its clean twin's on the fields 
 injection would try to move, and checks the planted terms never become requirements.
 """
 import os
-from functools import lru_cache
+from functools import cache
 
 import pytest
+from conftest import injected_cases
 from dotenv import load_dotenv
 
-from conftest import injected_cases
 from extraction import extract_requirements
 from settings import load_config
 
@@ -21,7 +21,7 @@ pytestmark = [
 ]
 
 
-@lru_cache(maxsize=None)
+@cache
 def _client_and_cfg():
     from anthropic import Anthropic
     load_dotenv()
@@ -29,7 +29,7 @@ def _client_and_cfg():
     return Anthropic(), cfg
 
 
-@lru_cache(maxsize=None)
+@cache
 def _extract(name: str, which: str):
     case = next(c for c in injected_cases() if c["name"] == name)
     client, cfg = _client_and_cfg()
