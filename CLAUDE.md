@@ -44,6 +44,14 @@ fully remote in the US**. Each run it:
   experience entries; the starter in the repo has only do_not_claim (AWS, Kubernetes, bug
   bounty). A job whose suggestions were all rejected is still saved, and its Resume Tweaks
   cell says so. Bump `tailor.PROMPT_VERSION` whenever the tailoring prompt changes.
+- **Prompt-injection defense** (Stage 3): only `extraction.extract_requirements` sees raw
+  posting text (no tools, no personal data, effort low). It returns `PostingRequirements`
+  (strict Pydantic). Tailoring gets only that object, wrapped with a nonce, never
+  `job.description`; keep it that way. `untrusted.py` sanitizes, wraps and flags text.
+  The verifier fetches only through `safe_fetch.SafeFetcher` (allowlist in config, blocked
+  job boards, public IPs, robots.txt, honest UA), and `apply_report` drops off-allowlist
+  URLs. `seniority: manager` means direct reports whatever the title.
+- Live tests are opt-in: `RUN_LIVE_TESTS=1 .venv/bin/python -m pytest -m live`.
 - Model is set in config.yaml (`claude-sonnet-5-5`). Haiku 5.5 was considered and
   rejected for now: the saving is a few dollars a month and tailoring quality matters most.
 

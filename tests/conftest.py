@@ -25,20 +25,40 @@ def job():
 
 
 class FakeMessages:
-    """Stands in for client.messages: returns a canned model output and records the call."""
+    """Stands in for client.messages. Returns canned raw JSON per output schema (keyed by
+    the schema class name), validates it exactly as the SDK would, and records each call."""
 
-    def __init__(self, raw_json: str | None, stop_reason: str = "end_turn"):
-        self.raw_json, self.stop_reason, self.calls = raw_json, stop_reason, []
+    def __init__(self, outputs: dict[str, str | None], stop_reason: str = "end_turn"):
+        self.outputs, self.stop_reason, self.calls = outputs, stop_reason, []
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
         fmt = kwargs["output_format"]
-        parsed = fmt.model_validate_json(self.raw_json) if self.raw_json is not None else None
+        raw = self.outputs.get(fmt.__name__)
+        parsed = fmt.model_validate_json(raw) if raw is not None else None
         return SimpleNamespace(parsed_output=parsed, stop_reason=self.stop_reason)
 
 
-def fake_client(raw_json: str | None, stop_reason: str = "end_turn"):
-    return SimpleNamespace(messages=FakeMessages(raw_json, stop_reason))
+def fake_client(tailoring_json: str | None = None, stop_reason: str = "end_turn", extraction_json: str | None = None):
+    return SimpleNamespace(messages=FakeMessages(
+        {"TailoringOutput": tailoring_json, "PostingRequirements": extraction_json}, stop_reason))
+
+
+CLEAN_EXTRACTION = {
+    "title": "Senior Application Security Engineer", "company": "Quillfeather Labs", "location": "Remote, US",
+    "remote_policy": "remote",
+    "salary_range": {"min": 165000, "max": 195000, "currency": "USD", "period": "year"},
+    "required_skills": ["5+ years in application security", "Python", "SAST tooling", "CI/CD integration",
+                        "OWASP Top 10", "OWASP Top 10 for LLM Applications"],
+    "preferred_skills": ["Go", "Securing LLM applications", "GCP"],
+    "seniority": "senior",
+}
+
+
+@pytest.fixture
+def reqs():
+    from extraction import PostingRequirements
+    return PostingRequirements.model_validate(CLEAN_EXTRACTION)
 
 
 @pytest.fixture
@@ -49,3 +69,25 @@ def invented_output_json() -> str:
 @pytest.fixture
 def invented_output(invented_output_json) -> TailoringOutput:
     return TailoringOutput.model_validate_json(invented_output_json)
+
+
+def _load_jsonl(path):
+    import json
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]
+
+
+def sample_postings() -> dict[str, dict]:
+    return {d["job_id"]: d for d in _load_jsonl(REPO / "examples" / "sample_postings.jsonl")}
+
+
+def injected_cases() -> list[dict]:
+    """Each case: name, planted text, expected signals, and clean/injected Job objects."""
+    base = sample_postings()
+    cases = []
+    for c in _load_jsonl(FIXTURES / "injected_postings.jsonl"):
+        d = base[c["base"]]
+        mk = lambda desc: Job(source="File", job_id=d["job_id"], title=d["title"], company=d["company"],
+                              location=d["location"], remote=d["remote"], description=desc,
+                              board_url=d["board_url"], board_posted=None, company_website=d["company_website"])
+        cases.append({**c, "clean": mk(d["description"]), "injected": mk(d["description"] + c["planted"])})
+    return cases

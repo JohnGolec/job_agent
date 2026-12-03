@@ -1,3 +1,4 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = ["live: calls the real Claude API (opt-in: RUN_LIVE_TESTS=1)"]

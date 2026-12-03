@@ -14,6 +14,7 @@ import sys
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
+from extraction import extract_requirements
 from facts import load_facts
 from redact import redact
 from settings import load_config
@@ -74,10 +75,13 @@ def main() -> None:
             if age is not None and age > cfg.get("max_age_days", 999):
                 print(f"    skipped: {age} days old on the company site")
                 continue
-            s = suggest_tweaks(job, resume, facts, client, cfg)
+            reqs = extract_requirements(job, client, cfg)
+            s = suggest_tweaks(job, resume, facts, reqs, client, cfg)
             write_tailoring_note(job, s, cfg["tailoring_dir"])
             print(f"    fit {s.get('fit_score', '?')}/10; {len(s['tweaks'])} suggestions kept, "
                   f"{len(s['rejected'])} rejected by grounding check")
+            if s["injection_signals"]:
+                print(f"    ⚠ posting text addresses an AI tool: {'; '.join(s['injection_signals'])}")
             for r in s["rejected"]:
                 print(f"    ✗ rejected {r.kind} #{r.index}: {r.reason}")
             tracker.add(job, s)

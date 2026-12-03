@@ -79,3 +79,29 @@ tailoring_dir: "output/tailoring"  # full per-job resume notes go here as Markdo
 # ---------- Claude ----------
 model: "claude-sonnet-5-5"
 max_verify_steps: 6           # tool-call budget for the verification agent per job
+
+# Domains the verification agent's fetch_page may open, besides the company's own domain
+# (taken from the posting). Everything else is refused, as are private/internal addresses.
+fetch_allowed_domains:
+  - greenhouse.io
+  - lever.co
+  - ashbyhq.com
+  - myworkdayjobs.com
+  - myworkdaysite.com
+  - smartrecruiters.com
+  - icims.com
+  - workable.com
+  - jobvite.com
+  - bamboohr.com
+  - recruitee.com
+  - breezy.hr
+  - applytojob.com
+  - rippling-ats.com
+# Never fetched, even if they'd otherwise match: their terms forbid automated access.
+fetch_blocked_domains:
+  - linkedin.com
+  - indeed.com
+  - glassdoor.com
+  - ziprecruiter.com
+  - monster.com
+  - dice.com
