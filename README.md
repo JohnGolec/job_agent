@@ -14,10 +14,12 @@ in a Google Sheet (or a local Excel file, if you set `tracker: "excel"`).
    Lever or Ashby board. If that finds nothing, a Claude agent takes over with tools to
    look up ATS boards and fetch web pages, finds the company's own posting, and reports
    status, URL, the company's posted date and any differences.
-3. **Tailor** (`tailor.py`): Claude compares your resume with the description and
-   returns a fit score, red flags against your `candidate_requirements` (e.g. "requires
-   office days", "manages a team"), concrete edits, missing keywords and honest gaps. A
-   full note per job is saved in `tailoring/`.
+3. **Tailor** (`tailor.py`, `grounding.py`): Claude compares your verified facts
+   (`facts.yaml`) and resume with the description. It returns structured JSON: a fit score,
+   red flags against your `candidate_requirements` (e.g. "requires office days", "manages a
+   team"), resume edits that each cite the fact IDs they rely on, keywords and honest gaps.
+   Every edit then goes through the grounding check (below), and anything that isn't
+   backed by your facts is dropped and logged. A full note per job is saved in `tailoring/`.
 4. **Track** (`tracker.py`, `tracker_google.py`): appends a row per job. Existing rows
    are never overwritten, so your **Date Applied**, **Status** and **My Notes** entries
    are safe between runs. Rows with a Date Applied turn green.
@@ -64,6 +66,7 @@ tracker: "google"
 google_sheet: "https://docs.google.com/spreadsheets/d/…"
 spreadsheet_path: "job_tracker.xlsx"
 tailoring_dir: "tailoring"
+facts_path: "facts.yaml"          # your verified facts, see below
 ```
 
 `python main.py --no-local` ignores the overlay and runs the committed sample setup.
@@ -71,6 +74,30 @@ tailoring_dir: "tailoring"
 Your resume, `tailoring/`, `output/`, spreadsheets, logs, `.env` and the service-account
 JSON are all gitignored. Errors are passed through `redact.py` before printing, so API keys
 don't end up in `run.log`.
+
+## Your facts and the grounding check
+
+Resume suggestions may only rely on what `facts.yaml` says. Copy the structure of
+`examples/facts.yaml` into your own `facts.yaml` (gitignored) and point `facts_path` at it
+in `config.local.yaml`. It holds:
+
+- `experience` and `education`: statements that are true exactly as worded, each with an ID
+- `skills`, `tools`, `certifications`: names (and aliases) you genuinely have
+- `do_not_claim`: things you must never appear to have (e.g. hands-on AWS, Kubernetes)
+
+Claude must cite fact IDs for every suggestion and keyword. `grounding.py` then rejects any
+that:
+
+1. cites no facts, or a fact ID that doesn't exist
+2. mentions a `do_not_claim` term or alias, anywhere in the suggestion
+3. names a skill, tool or certification the facts don't contain. It checks both the model's
+   own `skills_mentioned` list and a scan of the text against `skills_lexicon.yaml`.
+4. states a number (a metric, a count, a year) that the cited facts don't contain
+
+Rejections are printed during the run and listed at the end of each tailoring note.
+`main.py` won't start while `facts.yaml` has no experience entries. The check can't catch
+a vague claim that names no skill and no number (for example, "led the security program"),
+which is one reason every kept suggestion shows the facts it cites, for you to check.
 
 ## Google Sheets setup (one time, about 10 minutes)
 

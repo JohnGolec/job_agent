@@ -1,0 +1,98 @@
+# FICTIONAL SAMPLE facts for Jordan Avery (examples/sample_resume.md).
+#
+# This file is the ground truth for resume suggestions: every suggestion must cite the
+# IDs below, may only name skills/tools/certifications listed here (or mentioned in an
+# experience entry), and may only state numbers found in the facts it cites.
+# Write each entry so it is true exactly as worded. IDs are lowercase, stable, and are
+# what the LLM cites, so don't rename them casually.
+
+candidate: Jordan Avery (fictional)
+
+experience:
+  - id: summary-years
+    text: 6 years in software security; the last 4 as an application security engineer embedded with product teams.
+  - id: harborline-semgrep
+    text: Rolled out Semgrep in GitHub Actions across 140 repositories, with custom rules for the company's auth and payments libraries; new high-severity findings reaching main fell by 60%.
+    employer: Harborline Payments
+    dates: 2022–present
+  - id: harborline-threat-models
+    text: Ran STRIDE threat models for 25+ new services and features, including the first LLM-based support assistant.
+    employer: Harborline Payments
+    dates: 2022–present
+  - id: harborline-llm-security
+    text: Wrote the prompt-injection test plan and output-filtering design for the LLM-based support assistant.
+    employer: Harborline Payments
+    dates: 2022–present
+  - id: harborline-code-review
+    text: Led secure code review for Python and Go services handling card data in PCI DSS scope.
+    employer: Harborline Payments
+    dates: 2022–present
+  - id: harborline-secrets
+    text: Built a secrets-scanning pre-commit hook and CI gate with Gitleaks; triaged and rotated exposed credentials with service owners.
+    employer: Harborline Payments
+    dates: 2022–present
+  - id: harborline-champions
+    text: Mentored 3 engineers in the security champions program (individual contributor, no direct reports).
+    employer: Harborline Payments
+    dates: 2022–present
+  - id: larkspur-dast
+    text: Ran DAST scans with OWASP ZAP and manual web testing with Burp Suite for patient-facing web apps.
+    employer: Larkspur Health
+    dates: 2020–2022
+  - id: larkspur-pentest-triage
+    text: Triaged third-party penetration test findings and tracked remediation with engineering teams.
+    employer: Larkspur Health
+    dates: 2020–2022
+  - id: larkspur-dependency-scanning
+    text: Added dependency scanning (OWASP Dependency-Check, then Dependabot) to the Java build pipeline.
+    employer: Larkspur Health
+    dates: 2020–2022
+  - id: larkspur-swe
+    text: Built REST APIs in Java (Spring Boot) and Python (Flask) backed by PostgreSQL; containerized them with Docker and deployed to Google Cloud Platform (Cloud Run).
+    employer: Larkspur Health
+    dates: 2018–2020
+
+education:
+  - id: edu-bs-cs
+    text: B.S. Computer Science, State University
+    dates: "2018"
+
+skills:
+  - {id: skill-python, name: Python}
+  - {id: skill-go, name: Go, aliases: [Golang]}
+  - {id: skill-java, name: Java}
+  - {id: skill-sql, name: SQL}
+  - {id: skill-threat-modeling, name: threat modeling, aliases: [STRIDE]}
+  - {id: skill-secure-code-review, name: secure code review}
+  - {id: skill-owasp-top10, name: OWASP Top 10, aliases: [OWASP]}
+  - {id: skill-owasp-llm, name: OWASP Top 10 for LLM Applications, aliases: [LLM security, prompt injection]}
+  - {id: skill-sast, name: SAST, aliases: [static analysis]}
+  - {id: skill-dast, name: DAST}
+
+tools:
+  - {id: tool-semgrep, name: Semgrep}
+  - {id: tool-codeql, name: CodeQL, evidence: "used alongside Semgrep at Harborline"}
+  - {id: tool-burp, name: Burp Suite}
+  - {id: tool-zap, name: OWASP ZAP}
+  - {id: tool-gitleaks, name: Gitleaks}
+  - {id: tool-dependabot, name: Dependabot}
+  - {id: tool-gha, name: GitHub Actions, aliases: [CI/CD]}
+  - {id: tool-docker, name: Docker}
+  - {id: tool-gcp, name: Google Cloud Platform, aliases: [GCP, Google Cloud, Cloud Run]}
+  - {id: tool-postgres, name: PostgreSQL}
+
+certifications:
+  - {id: cert-gwapt, name: GIAC Web Application Penetration Tester, aliases: [GWAPT]}
+
+# Things Jordan does NOT have. Suggestions that mention any of these are rejected,
+# even in passing. Requirements like these belong under "gaps" instead.
+do_not_claim:
+  - term: Kubernetes
+    aliases: [k8s, EKS, GKE, AKS, Helm]
+    reason: no hands-on Kubernetes
+  - term: AWS
+    aliases: [Amazon Web Services, EC2]
+    reason: no hands-on AWS
+  - term: bug bounty
+    aliases: [HackerOne, Bugcrowd]
+    reason: has never done bug bounty work

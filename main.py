@@ -14,6 +14,7 @@ import sys
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
+from facts import load_facts
 from redact import redact
 from settings import load_config
 from sources import find_jobs
@@ -37,6 +38,16 @@ def main() -> None:
     cfg, used = load_config(args.config, None if args.no_local else args.local)
     print("Config: " + " + ".join(used))
     do_verify = cfg.get("verify", True) and not args.no_verify
+
+    if not cfg.get("facts_path"):
+        sys.exit("Set facts_path in your config (see examples/facts.yaml).")
+    try:
+        facts = load_facts(cfg["facts_path"])
+    except (OSError, ValueError) as e:  # pydantic's ValidationError is a ValueError
+        sys.exit(f"Can't use facts file {cfg['facts_path']}:\n{e}")
+    if not facts.experience:
+        sys.exit(f"{cfg['facts_path']} has no experience entries yet. Resume suggestions are only "
+                 f"allowed when backed by facts, so fill it in first (see examples/facts.yaml).")
 
     client = Anthropic()  # reads ANTHROPIC_API_KEY
     resume = load_resume(cfg["resume_path"], cfg.get("google_credentials", "google-service-account.json"))
@@ -63,9 +74,12 @@ def main() -> None:
             if age is not None and age > cfg.get("max_age_days", 999):
                 print(f"    skipped: {age} days old on the company site")
                 continue
-            s = suggest_tweaks(job, resume, client, cfg)
+            s = suggest_tweaks(job, resume, facts, client, cfg)
             write_tailoring_note(job, s, cfg["tailoring_dir"])
-            print(f"    fit {s.get('fit_score', '?')}/10")
+            print(f"    fit {s.get('fit_score', '?')}/10; {len(s['tweaks'])} suggestions kept, "
+                  f"{len(s['rejected'])} rejected by grounding check")
+            for r in s["rejected"]:
+                print(f"    ✗ rejected {r.kind} #{r.index}: {r.reason}")
             tracker.add(job, s)
             added += 1
         except PermissionError:

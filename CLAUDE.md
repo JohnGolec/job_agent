@@ -36,6 +36,14 @@ fully remote in the US**. Each run it:
 - `exclude_companies` matches normalized names (Acme LP = Acme L.P. = Acme). The user's
   real exclusions are personal (see CLAUDE.local.md) and stay out of committed files.
 - `exclude_title_keywords` are whole-word, punctuation-insensitive matches.
+- **Grounding guardrail** (Stage 2): tailoring uses `client.messages.parse` with the
+  `grounding.TailoringOutput` Pydantic schema (structured outputs, not regex-extracted JSON).
+  Every suggestion and keyword cites fact IDs from `facts_path`. `grounding.Grounder` rejects
+  uncited, unknown-ID, do_not_claim, unbacked-skill and unbacked-number suggestions, and it
+  fails closed. The user's own `facts.yaml` is gitignored. main.py exits while it has no
+  experience entries; the starter in the repo has only do_not_claim (AWS, Kubernetes, bug
+  bounty). A job whose suggestions were all rejected is still saved, and its Resume Tweaks
+  cell says so. Bump `tailor.PROMPT_VERSION` whenever the tailoring prompt changes.
 - Model is set in config.yaml (`claude-sonnet-5-5`). Haiku 5.5 was considered and
   rejected for now: the saving is a few dollars a month and tailoring quality matters most.
 

@@ -59,6 +59,11 @@ candidate_requirements: >
 # (see README → "Resume in Google Drive").
 resume_path: "examples/sample_resume.md"
 
+# Your verified facts: the only things resume suggestions may rely on. Each suggestion
+# must cite fact IDs from this file, and anything on its do_not_claim list is rejected.
+# Keep your real one as facts.yaml (gitignored) and point to it from config.local.yaml.
+facts_path: "examples/facts.yaml"
+
 # ---------- Output ----------
 tracker: "excel"              # "google" for Google Sheets, "excel" for a local file
 

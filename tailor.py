@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import io
-import json
 import re
 from pathlib import Path
 
+from facts import Facts
+from grounding import Grounder, Rejection, Suggestion, TailoringOutput
 from sources import Job
 
 
@@ -73,14 +74,23 @@ def load_resume(path: str, creds_path: str = "google-service-account.json") -> s
     return _parse_resume(p, p.suffix.lower())
 
 
+PROMPT_VERSION = "tailor-v2-grounded"
+
 SYSTEM = """You are an experienced technical recruiter helping a candidate tailor their resume.
-Be specific and honest: only suggest emphasizing things the resume actually supports.
-Never invent experience, titles, metrics or skills. If a requirement is a genuine gap,
-say so plainly instead of papering over it."""
+
+The candidate's FACTS are the only source of truth about them. Every resume suggestion must be
+supported by facts and cite their IDs. Never suggest a skill, tool, certification, employer,
+title, number or metric that the cited facts don't state. Nothing listed under DO NOT CLAIM may
+appear in a suggestion or keyword, not even in a rationale: if the posting requires it, list it
+under gaps. The resume shows current sections and wording; where it disagrees with the facts,
+trust the facts. If a requirement is a genuine gap, say so plainly instead of papering over it."""
 
 
-def suggest_tweaks(job: Job, resume: str, client, cfg: dict) -> dict:
-    prompt = f"""RESUME:
+def build_prompt(job: Job, resume: str, facts: Facts, cfg: dict) -> str:
+    return f"""CANDIDATE FACTS (cite them by the IDs in brackets):
+{facts.for_prompt()}
+
+CURRENT RESUME (for section names and existing wording):
 {resume[:15000]}
 
 CANDIDATE'S REQUIREMENTS FOR A ROLE:
@@ -89,56 +99,89 @@ CANDIDATE'S REQUIREMENTS FOR A ROLE:
 JOB POSTING — {job.title} at {job.company} ({job.location}{', listed as remote' if job.remote else ''}):
 {job.description[:12000]}
 
-Return ONLY a JSON object with these keys:
-- "fit_score": integer 1-10, how well the resume as written matches the must-haves
-- "summary": one sentence on overall fit
-- "red_flags": ways the posting conflicts with the candidate's requirements, read from the
-  description itself rather than the board's labels (e.g. "Requires 2 days/week in the
-  Austin office", "Manages a team of 4 engineers"). Empty list if none.
-- "tweaks": 3-6 concrete edits, each naming the resume section and what to change and why,
-  tied to this posting's stated requirements
-- "keywords": important terms from the posting missing from the resume that the candidate
-  could honestly add
-- "gaps": requirements the resume doesn't support (empty list if none)"""
+Fill in every field:
+- fit_score: integer 1-10, how well the candidate's facts match the posting's must-haves.
+- summary: one sentence on overall fit.
+- red_flags: real conflicts between the posting and the candidate's requirements, read from the
+  description itself rather than the board's labels (e.g. "Requires 2 days/week in the Austin
+  office", "Manages a team of 4 engineers"). Only actual conflicts; empty if none.
+- suggestions: 3-6 concrete resume edits tied to this posting. section: where it goes.
+  resume_text: the exact wording to put on the resume. rationale: why it matters for this
+  posting. fact_ids: every fact it relies on. skills_mentioned: every skill, tool, technology
+  or certification named in resume_text.
+- keywords: important posting terms missing from the resume that the facts support, each with
+  the fact_ids that support it.
+- gaps: posting requirements the facts don't support (empty if none)."""
 
-    resp = client.messages.create(
+
+def request_tailoring(job: Job, resume: str, facts: Facts, client, cfg: dict) -> TailoringOutput:
+    """One Claude call; the response is constrained to the TailoringOutput schema."""
+    resp = client.messages.parse(
         # Room for the model's thinking as well as the answer; both count against max_tokens.
         model=cfg["model"], max_tokens=16000, system=SYSTEM,
-        messages=[{"role": "user", "content": prompt}],
+        messages=[{"role": "user", "content": build_prompt(job, resume, facts, cfg)}],
+        output_format=TailoringOutput,
     )
-    text = "".join(b.text for b in resp.content if b.type == "text")
-    m = re.search(r"\{.*\}", text, re.S)
-    try:
-        s = json.loads(m.group(0)) if m else None
-    except json.JSONDecodeError:
-        s = None
-    if not isinstance(s, dict) or not s:
+    out = resp.parsed_output
+    if out is None:
         # Raise so main.py skips the job without saving it; it is retried next run.
         raise RuntimeError(f"no tailoring suggestions returned (stop_reason: {resp.stop_reason})")
-    return s
+    return out
+
+
+def render_suggestion(s: Suggestion) -> str:
+    return f"{s.section}: {s.resume_text} — {s.rationale} [facts: {', '.join(s.fact_ids)}]"
+
+
+def render_rejection(r: Rejection) -> str:
+    what = r.item.resume_text if isinstance(r.item, Suggestion) else r.item.term
+    return f"{r.kind} #{r.index} ({r.reason}): {what}"
+
+
+def suggest_tweaks(job: Job, resume: str, facts: Facts, client, cfg: dict) -> dict:
+    """Ask Claude for suggestions, drop any that aren't grounded in the facts file,
+    and return the record the tracker and the tailoring note are built from."""
+    out = request_tailoring(job, resume, facts, client, cfg)
+    g = Grounder(facts).check(out)
+    return {
+        "fit_score": min(max(out.fit_score, 1), 10),
+        "summary": out.summary,
+        "red_flags": out.red_flags,
+        "tweaks": [render_suggestion(s) for s in g.suggestions],
+        "keywords": [k.term for k in g.keywords],
+        "gaps": out.gaps,
+        "rejected": g.rejected,
+        "prompt_version": PROMPT_VERSION,
+    }
 
 
 def write_tailoring_note(job: Job, s: dict, out_dir: str) -> Path:
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     slug = re.sub(r"[^a-z0-9]+", "-", f"{job.company}-{job.title}".lower()).strip("-")[:80]
     path = Path(out_dir) / f"{slug}.md"
+    rejected = s.get("rejected", [])
     lines = [
         f"# {job.title} — {job.company}",
         "",
         f"**Fit:** {s.get('fit_score', '?')}/10 — {s.get('summary', '')}",
         f"**Posting:** {job.company_url or job.board_url}",
+        f"**Grounding:** kept {len(s.get('tweaks', []))} suggestion(s) and {len(s.get('keywords', []))} "
+        f"keyword(s), rejected {len(rejected)} ({s.get('prompt_version', '?')})",
         "",
         "## Red flags",
         *([f"- {r}" for r in s.get("red_flags", [])] or ["_none_"]),
         "",
         "## Suggested resume edits",
-        *[f"- {t}" for t in s.get("tweaks", [])],
+        *([f"- {t}" for t in s.get("tweaks", [])] or ["_none passed the grounding check_"]),
         "",
-        "## Keywords to work in (only if true)",
+        "## Keywords to work in",
         ", ".join(s.get("keywords", [])) or "_none_",
         "",
         "## Gaps to be ready to address",
         *([f"- {g}" for g in s.get("gaps", [])] or ["_none_"]),
+        "",
+        "## Rejected by the grounding check",
+        *([f"- {render_rejection(r)}" for r in rejected] or ["_none_"]),
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
     return path

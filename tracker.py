@@ -59,7 +59,9 @@ def build_row(job: Job, s: dict) -> dict:
         "Verification Notes": job.verify_notes,
         "Fit (1-10)": s.get("fit_score"),
         "Red Flags": bullets(s.get("red_flags")),
-        "Resume Tweaks": bullets(s.get("tweaks")),
+        "Resume Tweaks": bullets(s.get("tweaks")) or (
+            f"No suggestions passed the grounding check ({len(s['rejected'])} rejected; see tailoring note)"
+            if s.get("rejected") else ""),
         "Missing Keywords": ", ".join(s.get("keywords") or []),
         "Gaps": bullets(s.get("gaps")),
         "Status": "New",
