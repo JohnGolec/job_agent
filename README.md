@@ -22,6 +22,19 @@ in a Google Sheet (or a local Excel file, if you set `tracker: "excel"`).
    are never overwritten, so your **Date Applied**, **Status** and **My Notes** entries
    are safe between runs. Rows with a Date Applied turn green.
 
+## Quick start (fictional sample, no personal data needed)
+
+The committed `config.yaml` runs on a made-up candidate (`examples/sample_resume.md`) and
+made-up postings (`examples/sample_postings.jsonl`), writing to a local Excel file under
+`output/`. Only an Anthropic API key is needed.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env              # add ANTHROPIC_API_KEY
+python main.py --limit 1          # tracker: output/job_tracker.xlsx, notes: output/tailoring/
+```
+
 ## Setup
 
 ```bash
@@ -36,9 +49,28 @@ Keys you need:
 - **JSearch**: subscribe on RapidAPI (has a free tier), copy your `X-RapidAPI-Key`
 - **Adzuna** (optional): free at https://developer.adzuna.com
 
-Put your resume next to `main.py` and set `resume_path` in `config.yaml`, along with your
-searches and filters. To keep the resume in Google Drive instead, see "Resume in Google
-Drive" below.
+### Your own settings: `config.local.yaml`
+
+Keep `config.yaml` free of personal data; it is committed. Put your own values in
+`config.local.yaml` next to it. That file is gitignored and loaded on top of `config.yaml`
+(nested mappings merge; lists and plain values replace). A typical one:
+
+```yaml
+postings_file: null               # use the real job boards, not the sample file
+verify: true
+exclude_companies: ["Acme LP"]
+resume_path: "resume.docx"        # or a Google Docs link, see below
+tracker: "google"
+google_sheet: "https://docs.google.com/spreadsheets/d/…"
+spreadsheet_path: "job_tracker.xlsx"
+tailoring_dir: "tailoring"
+```
+
+`python main.py --no-local` ignores the overlay and runs the committed sample setup.
+
+Your resume, `tailoring/`, `output/`, spreadsheets, logs, `.env` and the service-account
+JSON are all gitignored. Errors are passed through `redact.py` before printing, so API keys
+don't end up in `run.log`.
 
 ## Google Sheets setup (one time, about 10 minutes)
 
@@ -56,7 +88,7 @@ only touch sheets you explicitly share with it.
 5. Create a blank Google Sheet in your Drive. Click **Share** and add the service account's
    email (it ends in `iam.gserviceaccount.com`, and is also in the JSON file as
    `client_email`) as an **Editor**.
-6. Paste the sheet's URL into `google_sheet` in `config.yaml`.
+6. Paste the sheet's URL into `google_sheet` in `config.local.yaml`.
 
 On the first run the script adds a **Jobs** tab with headers, filters, a Status dropdown
 and formatting. After that you can sort, filter and edit it from your phone or browser.
@@ -72,7 +104,7 @@ then reads the current version, so edits you make in Drive are picked up automat
    API are used).
 2. Open the resume in Drive, click **Share**, and add the service account's email as a
    **Viewer**.
-3. Paste the file's link into `resume_path` in `config.yaml`.
+3. Paste the file's link into `resume_path` in `config.local.yaml`.
 
 A Google Doc, or a .docx, .pdf, .md or .txt file stored in Drive, all work.
 
@@ -98,7 +130,7 @@ Windows: use Task Scheduler to run `.venv\Scripts\python.exe main.py` in this fo
 - Each job uses one Claude call for tailoring, and 0 to ~7 for verification (zero when
   the ATS check succeeds). Use `--limit` while tuning, and narrow your searches before
   widening them.
-- Set `model` in `config.yaml` to a smaller Claude model to cut cost.
+- Set `model` (in either config file) to a smaller Claude model to cut cost.
 - `--no-verify` skips verification entirely.
 
 ## Known limits

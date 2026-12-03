@@ -1,3 +1,8 @@
+# Shared, committed settings. As committed, this runs on the fictional sample
+# candidate and sample postings in examples/, so it works with only an Anthropic key.
+# Put your own resume, tracker and exclusions in config.local.yaml (gitignored),
+# which is layered on top of this file. See README → "Your own settings".
+
 # ---------- What you're looking for ----------
 # Each query is run separately against the job boards. AppSec roles go by many
 # titles, so several are searched; add or remove to taste.
@@ -18,8 +23,13 @@ country: "us"
 date_posted: "week"           # JSearch options: all, today, 3days, week, month
 max_results_per_query: 20
 
+# A JSON Lines file of postings to use INSTEAD of the job-board APIs (see
+# examples/sample_postings.jsonl). Set to null in config.local.yaml for real searches.
+postings_file: "examples/sample_postings.jsonl"
+verify: false                 # check postings on company sites (sample companies are fictional)
+
 # Filters applied after search
-exclude_companies: []                # e.g. ["Acme LP"]; matches Acme, Acme L.P., Acme LP
+exclude_companies: []         # e.g. ["Acme LP"]; matches Acme, Acme L.P., Acme LP. Real ones go in config.local.yaml
 # Whole words in the title, ignoring case and punctuation ("vp" catches "VP, Security").
 # These keep out management roles and anything not fully remote.
 exclude_title_keywords:
@@ -47,19 +57,19 @@ candidate_requirements: >
 # A local file (.docx, .pdf, .md or .txt), or a Google Drive / Google Docs link.
 # For a link, share the file with the service account email as a Viewer
 # (see README → "Resume in Google Drive").
-resume_path: "resume.docx"
+resume_path: "examples/sample_resume.md"
 
 # ---------- Output ----------
-tracker: "google"             # "google" for Google Sheets, "excel" for a local file
+tracker: "excel"              # "google" for Google Sheets, "excel" for a local file
 
 # Google Sheets (see README → "Google Sheets setup")
-google_sheet: ""                                                   # paste the sheet's URL here
+google_sheet: ""              # the sheet's URL; set it in config.local.yaml
 google_credentials: "google-service-account.json"
 
 # Excel (used when tracker: "excel")
-spreadsheet_path: "job_tracker.xlsx"
+spreadsheet_path: "output/job_tracker.xlsx"
 
-tailoring_dir: "tailoring"    # full per-job resume notes go here as Markdown
+tailoring_dir: "output/tailoring"  # full per-job resume notes go here as Markdown
 
 # ---------- Claude ----------
 model: "claude-sonnet-5-5"

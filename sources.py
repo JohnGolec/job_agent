@@ -4,14 +4,21 @@ Uses JSearch (RapidAPI), which pulls from Google for Jobs and so covers
 LinkedIn, Indeed, Glassdoor, ZipRecruiter and company career pages through
 one legitimate API, instead of scraping sites whose terms forbid it.
 Adzuna is an optional second source with a free API.
+
+For demos and tests, `postings_file` in the config points at a JSON Lines file
+of postings that is used instead of the APIs (see examples/sample_postings.jsonl).
 """
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 
 import requests
+
+from redact import redact
 
 
 @dataclass
@@ -116,7 +123,9 @@ def search_adzuna(query: str, location: str, cfg: dict) -> list[Job]:
         },
         timeout=30,
     )
-    r.raise_for_status()
+    if not r.ok:
+        # Not raise_for_status(): its message includes the URL, and the URL carries app_key.
+        raise requests.HTTPError(f"Adzuna returned HTTP {r.status_code}")
     jobs = []
     for d in r.json().get("results", []):
         lo, hi = d.get("salary_min"), d.get("salary_max")
@@ -136,15 +145,52 @@ def search_adzuna(query: str, location: str, cfg: dict) -> list[Job]:
     return jobs
 
 
+def load_postings_file(path: str) -> list[Job]:
+    """Read postings from a JSON Lines file, one object per line.
+
+    Fields match Job: title, company, location, remote, description, board_url,
+    board_posted (ISO date or null), company_website, salary. Blank lines and lines
+    starting with # are skipped."""
+    jobs = []
+    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"{path}:{n}: not valid JSON ({e.msg})") from None
+        jobs.append(Job(
+            source="File",
+            job_id=str(d.get("job_id") or n),
+            title=d.get("title", ""),
+            company=d.get("company", ""),
+            location=d.get("location", ""),
+            remote=bool(d.get("remote")),
+            description=d.get("description", ""),
+            board_url=d.get("board_url", ""),
+            board_posted=_parse_dt(d.get("board_posted")),
+            company_website=d.get("company_website"),
+            salary=d.get("salary", ""),
+            publisher=d.get("publisher", "") or Path(path).name,
+        ))
+    return jobs
+
+
 def find_jobs(cfg: dict) -> list[Job]:
-    """Run every search on every configured source, filter, and dedupe."""
+    """Run every search on every configured source, filter, and dedupe.
+    With `postings_file` set, read that file instead and call no APIs."""
     found: dict[str, Job] = {}
+    if cfg.get("postings_file"):
+        for job in load_postings_file(cfg["postings_file"]):
+            if _passes_filters(job, cfg) and job.key not in found:
+                found[job.key] = job
+        return list(found.values())
     for s in cfg["searches"]:
         for fn in (search_jsearch, search_adzuna):
             try:
                 results = fn(s["query"], s.get("location", ""), cfg)
             except requests.RequestException as e:
-                print(f"  ! {fn.__name__} failed for '{s['query']}': {e}")
+                print(f"  ! {fn.__name__} failed for '{s['query']}': {redact(e)}")
                 continue
             for job in results:
                 if _passes_filters(job, cfg) and job.key not in found:

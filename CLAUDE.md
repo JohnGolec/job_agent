@@ -19,7 +19,12 @@ fully remote in the US**. Each run it:
    `tracker_google.py` for Google Sheets via a gspread service account).
 
 ## Decisions already made
-- Tracker is **Google Sheets** (`tracker: "google"` in config.yaml); Excel is the fallback.
+- **Config split**: committed `config.yaml` runs the fictional sample in `examples/`
+  (`postings_file`, Excel tracker under `output/`, `verify: false`). The user's real settings
+  (resume link, sheet URL, exclusions, `postings_file: null`) live in gitignored
+  `config.local.yaml`, deep-merged on top by `settings.load_config`. Never put personal data
+  in config.yaml; `tests/test_settings.py` guards this.
+- Tracker is **Google Sheets** (`tracker: "google"`, set in config.local.yaml); Excel is the fallback.
 - The resume is read from **Google Drive**: `resume_path` is a Google Docs link, fetched
   each run with the same service account (read-only Drive scope). Local files still work.
 - The user's "applied" tracking field is the **Date Applied** column (not "Posted",
@@ -28,7 +33,8 @@ fully remote in the US**. Each run it:
   (normalized company|title). Don't break this — the user edits Date Applied,
   Status and My Notes by hand. Consequence: a row saved with bad data is never redone
   unless the user deletes it, so don't save a job whose tailoring failed.
-- `exclude_companies` matches normalized names (Acme LP = Acme L.P. = Acme).
+- `exclude_companies` matches normalized names (Acme LP = Acme L.P. = Acme). The user's
+  real exclusions are personal (see CLAUDE.local.md) and stay out of committed files.
 - `exclude_title_keywords` are whole-word, punctuation-insensitive matches.
 - Model is set in config.yaml (`claude-sonnet-5-5`). Haiku 5.5 was considered and
   rejected for now: the saving is a few dollars a month and tailoring quality matters most.
@@ -65,5 +71,9 @@ fully remote in the US**. Each run it:
 
 ## Conventions
 - Secrets live in `.env` and `google-service-account.json`; never commit or print them.
+  Pass exception text through `redact.redact()` before printing it.
+- Portfolio-hardening work happens in stages on branch `portfolio-hardening`; the user
+  approves each stage before the next starts and before it is committed.
+- Tests: `.venv/bin/python -m pytest`.
 - Keep the per-job save behavior so a crash mid-run loses nothing.
 - Several source files were shipped read-only; `chmod u+w` before editing.

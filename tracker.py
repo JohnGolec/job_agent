@@ -82,6 +82,7 @@ class ExcelTracker:
             self.wb = load_workbook(path)
             self.ws = self.wb.active
         else:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.wb = Workbook()
             self.ws = self.wb.active
             self._setup()

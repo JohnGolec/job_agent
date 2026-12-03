@@ -1,4 +1,28 @@
+# Secrets
 .env
 google-service-account.json
+*service-account*.json
 
+# Personal data: your settings, resume, facts and everything generated from them
+config.local.yaml
+CLAUDE.local.md
+facts.yaml
+resume.*
+!examples/**
+tailoring/
+output/
+*.xlsx
 run.log
+*.log
+evals/runs/
+evals/labeled_postings.local.jsonl
+
+# Caches and tooling
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.DS_Store
