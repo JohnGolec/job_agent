@@ -55,6 +55,7 @@ class DoNotClaim(_Strict):
 
 class Facts(_Strict):
     candidate: str = ""
+    years_experience: float | None = None  # total relevant years; used to check "N+ years" requirements
     experience: list[TextFact] = []
     education: list[TextFact] = []
     skills: list[NamedFact] = []

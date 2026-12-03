@@ -46,10 +46,12 @@ def test_output_outside_the_schema_is_rejected(job, facts, reqs, invented_output
         suggest_tweaks(job, "r", facts, reqs, fake_client(json.dumps(data)), CFG)
 
 
-def test_fit_score_is_clamped(job, facts, reqs, invented_output_json):
+def test_llm_cannot_send_a_score(job, facts, reqs, invented_output_json):
+    # Scoring is rules-only now; a score from the model is outside the schema.
     data = json.loads(invented_output_json)
-    data["fit_score"] = 42
-    assert suggest_tweaks(job, "r", facts, reqs, fake_client(json.dumps(data)), CFG)["fit_score"] == 10
+    data["fit_score"] = 10
+    with pytest.raises(ValidationError):
+        suggest_tweaks(job, "r", facts, reqs, fake_client(json.dumps(data)), CFG)
 
 
 def test_note_and_tracker_show_rejections(job, facts, reqs, invented_output_json, tmp_path):
@@ -66,3 +68,21 @@ def test_tracker_explains_when_everything_was_rejected(job, facts, reqs, invente
     s = suggest_tweaks(job, "r", facts, reqs, fake_client(json.dumps(data)), CFG)
     assert s["tweaks"] == []
     assert build_row(job, s)["Resume Tweaks"].startswith("No suggestions passed the grounding check")
+
+
+def test_skip_jobs_are_not_tailored(job, facts, invented_output_json):
+    from extraction import PostingRequirements
+    from conftest import CLEAN_EXTRACTION
+    from scoring import score_fit
+    from tailor import tailor_or_skip
+
+    hybrid = PostingRequirements.model_validate({**CLEAN_EXTRACTION, "remote_policy": "hybrid"})
+    result = score_fit(hybrid, facts)
+    client = fake_client(invented_output_json)
+    s = tailor_or_skip(job, "r", facts, hybrid, result, client, CFG)
+    assert client.messages.calls == []                      # no tailoring call
+    assert s["verdict"] == "skip" and s["tailoring_skipped"] and s["red_flags"]
+    assert build_row(job, s)["Resume Tweaks"] == "Not tailored: scored skip"
+    # ...unless asked to tailor them anyway.
+    s2 = tailor_or_skip(job, "r", facts, hybrid, result, client, {**CFG, "tailor_skipped_jobs": True})
+    assert len(client.messages.calls) == 1 and s2["tweaks"]

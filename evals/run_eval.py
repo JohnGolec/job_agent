@@ -69,7 +69,7 @@ def evaluate(labels: list[LabeledPosting], matcher: str, ctx: Context, meta: dic
         "matcher": matcher,
         "model": ctx.cfg["model"],
         "extraction_model": ctx.cfg.get("extraction_model") or ctx.cfg["model"],
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": PROMPT_VERSION if matcher != "rules" else "n/a (rules)",
         "extraction_version": EXTRACTION_VERSION,
         "thresholds": ctx.thresholds,
         **meta,
@@ -128,7 +128,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mine", action="store_true", help="your private labels and config.local.yaml")
     ap.add_argument("--labels", help="a labels file (overrides --mine's default file)")
-    ap.add_argument("--matcher", default="llm", choices=sorted(MATCHERS))
+    ap.add_argument("--matcher", default="rules", choices=sorted(MATCHERS))
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--history", action="store_true")
     ap.add_argument("--diff", nargs=2, metavar=("RUN_A", "RUN_B"))

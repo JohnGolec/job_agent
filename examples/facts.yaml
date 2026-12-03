@@ -7,6 +7,7 @@
 # what the LLM cites, so don't rename them casually.
 
 candidate: Jordan Avery (fictional)
+years_experience: 6
 
 experience:
   - id: summary-years

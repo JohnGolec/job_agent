@@ -17,14 +17,17 @@ in a Google Sheet (or a local Excel file, if you set `tracker: "excel"`).
 3. **Extract** (`extraction.py`): a quarantined Claude call (no tools, no personal data)
    turns the untrusted posting text into a fixed, validated schema: title, company,
    location, remote policy, salary range, required and preferred skills, and seniority.
-4. **Tailor** (`tailor.py`, `grounding.py`): Claude compares your verified facts
+4. **Score** (`scoring.py`): a deterministic Python function scores the fit from the
+   extraction, your facts and the weights in `config.yaml`. It records every rule that moved
+   the score, and the same inputs always give the same score. No LLM is involved.
+5. **Tailor** (`tailor.py`, `grounding.py`): Claude compares your verified facts
    (`facts.yaml`) and resume with the extracted requirements. It never sees the raw
    posting. It returns structured JSON: a fit score,
    red flags against your `candidate_requirements` (e.g. "requires office days", "manages a
    team"), resume edits that each cite the fact IDs they rely on, keywords and honest gaps.
    Every edit then goes through the grounding check (below), and anything that isn't
    backed by your facts is dropped and logged. A full note per job is saved in `tailoring/`.
-5. **Track** (`tracker.py`, `tracker_google.py`): appends a row per job. Existing rows
+6. **Track** (`tracker.py`, `tracker_google.py`): appends a row per job. Existing rows
    are never overwritten, so your **Date Applied**, **Status** and **My Notes** entries
    are safe between runs. Rows with a Date Applied turn green.
 
@@ -144,6 +147,35 @@ Known limits: the injection warning is a heuristic. The fetch check resolves DNS
 from the request itself, so DNS rebinding isn't fully prevented. Some company career sites
 that the old browser-like user agent could read may now refuse, or be skipped by robots.txt.
 
+## Fit scoring: rules, not the LLM
+
+The LLM extracts what a posting asks for (above). The score is computed in Python
+(`scoring.score_fit`), a pure function of three things: the extraction, your facts, and the
+`scoring:` weights in `config.yaml` (override any part in `config.local.yaml`).
+
+1. Each required and preferred item is marked:
+   - **blocked**: it's on your `do_not_claim` list
+   - **missing**: it asks for more years than your `years_experience`, or names only
+     tools you don't have, or few of its words appear in your facts
+   - **partial**: it names some tools you have and some you don't
+   - **met**: everything it names is in your facts
+2. The base score is `1 + 9 × (0.8 × required coverage + 0.2 × preferred coverage)`. A
+   partial counts as half.
+3. Then adjustments:
+   - −1.5 per blocked required item
+   - −1 for a seniority outside your targets
+   - −0.5 if the remote policy is unstated
+   - −1 if pay is below `min_salary`
+4. Dealbreakers (hybrid or onsite, a manager-or-above role) cap the score at 3, which is a
+   skip.
+5. The score maps to a verdict: 8 or above is `strong_fit`, 5 or above is `stretch`, and
+   anything lower is `skip`.
+
+Each tailoring note has a "Why this score" section that lists every rule with its effect.
+The effects add up to the score, and a table gives each requirement's status and the
+reason for it. The tracker's Fit column and Red Flags column come from these rules. A job scored `skip`
+still gets a row, but no tailoring call (`tailor_skipped_jobs: false`), which saves a call.
+
 ## Evaluation: does the tool agree with you?
 
 Label postings with your own verdict (`strong_fit`, `stretch` or `skip`) and a one-line
@@ -170,9 +202,14 @@ python -m evals.run_eval --diff RUN_A RUN_B  # which postings changed verdict, f
   - the git commit and hashes of the labels and facts files
 
   So when you change a prompt, bump `PROMPT_VERSION`, re-run, and use `--diff`.
-- The `llm` matcher is the pipeline as it runs: extraction, then the tailoring call's fit
-  score, mapped to a verdict by the thresholds. LLM output varies a little from run to run,
-  so treat a one-posting change on a small label set as noise.
+- The `rules` matcher is the pipeline as it runs: extraction, then the deterministic score.
+  It makes no tailoring call, so an eval run costs one low-effort extraction per posting. The
+  scoring is deterministic, but the extraction is an LLM call and can vary a little, so
+  treat a one-posting change on a small label set as noise.
+- On the 5 seeds, the earlier LLM-scored pipeline agreed 4/5, and the rules agree 5/5
+  (`--diff` shows Brightmoor fixed). The LLM listed "hybrid" and "manager" as red flags but
+  still scored the job 6. Those seeds are synthetic and small, so this is a sanity check,
+  not evidence. Your own labels are what count.
 
 ## Google Sheets setup (one time, about 10 minutes)
 

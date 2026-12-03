@@ -60,6 +60,7 @@ def build_row(job: Job, s: dict) -> dict:
         "Fit (1-10)": s.get("fit_score"),
         "Red Flags": bullets(s.get("red_flags")),
         "Resume Tweaks": bullets(s.get("tweaks")) or (
+            "Not tailored: scored skip" if s.get("tailoring_skipped") else
             f"No suggestions passed the grounding check ({len(s['rejected'])} rejected; see tailoring note)"
             if s.get("rejected") else ""),
         "Missing Keywords": ", ".join(s.get("keywords") or []),

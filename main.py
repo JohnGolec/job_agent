@@ -19,7 +19,8 @@ from facts import load_usable_facts
 from redact import redact
 from settings import load_config
 from sources import find_jobs
-from tailor import load_resume, suggest_tweaks, write_tailoring_note
+from scoring import score_fit
+from tailor import load_resume, tailor_or_skip, write_tailoring_note
 from tracker import open_tracker
 from verifier import verify
 
@@ -70,10 +71,12 @@ def main() -> None:
                 print(f"    skipped: {age} days old on the company site")
                 continue
             reqs = extract_requirements(job, client, cfg)
-            s = suggest_tweaks(job, resume, facts, reqs, client, cfg)
+            result = score_fit(reqs, facts, cfg.get("scoring"))
+            s = tailor_or_skip(job, resume, facts, reqs, result, client, cfg)
             write_tailoring_note(job, s, cfg["tailoring_dir"])
-            print(f"    fit {s.get('fit_score', '?')}/10; {len(s['tweaks'])} suggestions kept, "
-                  f"{len(s['rejected'])} rejected by grounding check")
+            print(f"    fit {result.score}/10 ({result.verdict}); " + (
+                "not tailored" if s.get("tailoring_skipped") else
+                f"{len(s['tweaks'])} suggestions kept, {len(s['rejected'])} rejected by grounding check"))
             if s["injection_signals"]:
                 print(f"    ⚠ posting text addresses an AI tool: {'; '.join(s['injection_signals'])}")
             for r in s["rejected"]:

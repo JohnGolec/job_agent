@@ -61,6 +61,15 @@ fully remote in the US**. Each run it:
   `evals/matchers.MATCHERS`. Baseline on 2026-12-03: `llm` matcher, 4/5 on the seeds; the
   miss is Brightmoor (hybrid + manager), where the LLM listed both red flags but scored 6
   (stretch) instead of skip.
+- **Deterministic scoring** (Stage 5): `scoring.score_fit(reqs, facts, cfg["scoring"])` is
+  pure and fully explained by `ScoreResult.rules`, whose effects sum to the score. Weights
+  live under `scoring:` in config.yaml. Fit (1-10), verdict and Red Flags come from it; the
+  tailoring LLM no longer returns `fit_score` or `red_flags` (`tailor-v4-no-score`).
+  `facts.years_experience` drives "N+ years" checks. Jobs scored skip get a row but no
+  tailoring call (`tailor.tailor_or_skip`, `tailor_skipped_jobs: false`), as the user chose. The eval matcher is now `rules` (the
+  `llm` matcher was removed; its saved run stays for `--diff`). Seeds: rules 5/5 vs llm
+  4/5. The seeds are synthetic and were in view while writing the rules, so the user's
+  real labels are the real test.
 - Model is set in config.yaml (`claude-sonnet-5-5`). Haiku 5.5 was considered and
   rejected for now: the saving is a few dollars a month and tailoring quality matters most.
 

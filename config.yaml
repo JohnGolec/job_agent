@@ -76,10 +76,29 @@ spreadsheet_path: "output/job_tracker.xlsx"
 
 tailoring_dir: "output/tailoring"  # full per-job resume notes go here as Markdown
 
-# ---------- Evaluation (python -m evals.run_eval) ----------
-# How a 1-10 fit score maps to a verdict: >= strong_fit is strong_fit, >= stretch is stretch,
-# anything lower is skip.
-eval_thresholds: {strong_fit: 8, stretch: 5}
+# ---------- Fit scoring (scoring.py) ----------
+# The fit score is computed by rules, not by the LLM: same posting + same facts + these
+# weights = same score. Override any part of it in config.local.yaml (nested keys merge).
+scoring:
+  weights: {required: 0.8, preferred: 0.2}   # share of the score from each list's coverage
+  partial_credit: 0.5               # a partly-met requirement counts this much
+  token_match: {met: 0.6, partial: 0.3}      # for requirements naming no known skill/tool:
+                                    # share of their words found in your facts
+  blocked_required_penalty: 1.5     # per required item on your do_not_claim list
+  dealbreakers:                     # any of these caps the score at dealbreaker_cap (a skip)
+    remote_policy: [hybrid, onsite]
+    seniority: [manager, director, executive]
+  dealbreaker_cap: 3
+  unspecified_remote_penalty: 0.5   # posting doesn't say whether it's remote
+  target_seniority: [mid, senior, lead, unspecified]
+  seniority_penalty: 1.0            # for any other level that isn't a dealbreaker
+  min_salary: null                  # yearly pay floor, e.g. 150000; null to ignore
+  low_salary_penalty: 1.0
+  thresholds: {strong_fit: 8, stretch: 5}    # score -> verdict (also used by the eval)
+
+# Jobs the rules score as "skip" still get a tracker row (score, red flags) but no
+# tailoring call, which saves a Claude call each. Set true to tailor them anyway.
+tailor_skipped_jobs: false
 
 # ---------- Claude ----------
 model: "claude-sonnet-5-5"

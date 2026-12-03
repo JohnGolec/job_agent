@@ -54,9 +54,7 @@ class Keyword(_Strict):
 
 
 class TailoringOutput(_Strict):
-    fit_score: int
     summary: str
-    red_flags: list[str]
     suggestions: list[Suggestion]
     keywords: list[Keyword]
     gaps: list[str]

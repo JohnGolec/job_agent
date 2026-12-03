@@ -125,6 +125,13 @@ terms:
   - LangChain
   - OWASP Top 10 for LLM Applications
   - model red teaming
+  - PyTorch
+  - TensorFlow
+  - JAX
+  - scikit-learn
+  - Hugging Face
+  - MLflow
+  - adversarial ML
   # Data
   - PostgreSQL
   - MySQL

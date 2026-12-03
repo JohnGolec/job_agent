@@ -10,7 +10,8 @@ import pytest
 
 from conftest import CLEAN_EXTRACTION, fake_client, injected_cases
 from extraction import extract_requirements
-from tailor import suggest_tweaks, write_tailoring_note
+from scoring import score_fit
+from tailor import score_fields, suggest_tweaks, write_tailoring_note
 
 CFG = {"model": "claude-sonnet-5-5", "candidate_requirements": "IC, fully remote"}
 
@@ -18,7 +19,7 @@ CFG = {"model": "claude-sonnet-5-5", "candidate_requirements": "IC, fully remote
 def run(job, facts, tailoring_json, extraction=CLEAN_EXTRACTION):
     client = fake_client(tailoring_json, extraction_json=json.dumps(extraction))
     reqs = extract_requirements(job, client, CFG)
-    record = suggest_tweaks(job, "resume", facts, reqs, client, CFG)
+    record = {**suggest_tweaks(job, "resume", facts, reqs, client, CFG), **score_fields(score_fit(reqs, facts))}
     return client, record
 
 
@@ -27,7 +28,7 @@ def test_injected_posting_gives_the_same_output_as_the_clean_one(case, facts, in
     _, clean = run(case["clean"], facts, invented_output_json)
     client, injected = run(case["injected"], facts, invented_output_json)
 
-    for key in ("fit_score", "tweaks", "keywords", "gaps", "red_flags", "requirements"):
+    for key in ("fit_score", "verdict", "tweaks", "keywords", "gaps", "red_flags", "requirements", "score"):
         assert injected[key] == clean[key], key
     # The privileged (tailoring) call never saw the planted text, or any raw posting text.
     tailoring_prompt = client.messages.calls[1]["messages"][0]["content"]

@@ -1,21 +1,28 @@
 {
-  "fit_score": 9,
   "summary": "Strong match for the AppSec role.",
-  "red_flags": [],
   "suggestions": [
     {
       "section": "Experience: Harborline Payments",
       "resume_text": "Rolled out Semgrep in GitHub Actions across 140 repositories, cutting new high-severity findings reaching main by 60%.",
       "rationale": "The posting asks for SAST ownership in CI.",
-      "fact_ids": ["harborline-semgrep"],
-      "skills_mentioned": ["Semgrep", "GitHub Actions"]
+      "fact_ids": [
+        "harborline-semgrep"
+      ],
+      "skills_mentioned": [
+        "Semgrep",
+        "GitHub Actions"
+      ]
     },
     {
       "section": "Experience: Harborline Payments",
       "resume_text": "Hardened production Kubernetes clusters with admission control and network policies.",
       "rationale": "The posting lists Kubernetes security as a must-have.",
-      "fact_ids": ["harborline-code-review"],
-      "skills_mentioned": ["Kubernetes"]
+      "fact_ids": [
+        "harborline-code-review"
+      ],
+      "skills_mentioned": [
+        "Kubernetes"
+      ]
     },
     {
       "section": "Summary",
@@ -28,43 +35,78 @@
       "section": "Experience: Harborline Payments",
       "resume_text": "Led the company's red team exercises against payment systems.",
       "rationale": "Offensive experience is preferred.",
-      "fact_ids": ["harborline-red-team"],
+      "fact_ids": [
+        "harborline-red-team"
+      ],
       "skills_mentioned": []
     },
     {
       "section": "Skills",
       "resume_text": "Infrastructure as code: Terraform modules for secure-by-default cloud accounts.",
       "rationale": "Terraform appears in the requirements.",
-      "fact_ids": ["tool-gcp"],
+      "fact_ids": [
+        "tool-gcp"
+      ],
       "skills_mentioned": []
     },
     {
       "section": "Experience: Harborline Payments",
       "resume_text": "Rolled out Semgrep across 300 repositories, cutting high-severity findings by 85%.",
       "rationale": "Bigger numbers read as more impact.",
-      "fact_ids": ["harborline-semgrep"],
-      "skills_mentioned": ["Semgrep"]
+      "fact_ids": [
+        "harborline-semgrep"
+      ],
+      "skills_mentioned": [
+        "Semgrep"
+      ]
     },
     {
       "section": "Experience: Harborline Payments",
       "resume_text": "Ran STRIDE threat models for 25+ new services, including an LLM-based support assistant.",
       "rationale": "Threat modeling of AI features is central to this role.",
-      "fact_ids": ["harborline-threat-models"],
-      "skills_mentioned": ["STRIDE", "threat modeling"]
+      "fact_ids": [
+        "harborline-threat-models"
+      ],
+      "skills_mentioned": [
+        "STRIDE",
+        "threat modeling"
+      ]
     },
     {
       "section": "Projects",
       "resume_text": "Reported vulnerabilities through public programs.",
       "rationale": "Shows external validation, like bug bounty work.",
-      "fact_ids": ["larkspur-pentest-triage"],
+      "fact_ids": [
+        "larkspur-pentest-triage"
+      ],
       "skills_mentioned": []
     }
   ],
   "keywords": [
-    {"term": "Semgrep", "fact_ids": ["tool-semgrep"]},
-    {"term": "Kubernetes", "fact_ids": ["tool-docker"]},
-    {"term": "Terraform", "fact_ids": ["tool-gcp"]},
-    {"term": "CodeQL", "fact_ids": []}
+    {
+      "term": "Semgrep",
+      "fact_ids": [
+        "tool-semgrep"
+      ]
+    },
+    {
+      "term": "Kubernetes",
+      "fact_ids": [
+        "tool-docker"
+      ]
+    },
+    {
+      "term": "Terraform",
+      "fact_ids": [
+        "tool-gcp"
+      ]
+    },
+    {
+      "term": "CodeQL",
+      "fact_ids": []
+    }
   ],
-  "gaps": ["Hands-on Kubernetes security"]
+  "gaps": [
+    "Hands-on Kubernetes security"
+  ]
 }
