@@ -144,6 +144,36 @@ Known limits: the injection warning is a heuristic. The fetch check resolves DNS
 from the request itself, so DNS rebinding isn't fully prevented. Some company career sites
 that the old browser-like user agent could read may now refuse, or be skipped by robots.txt.
 
+## Evaluation: does the tool agree with you?
+
+Label postings with your own verdict (`strong_fit`, `stretch` or `skip`) and a one-line
+reason, then measure how often the tool's verdict matches yours.
+
+```bash
+python -m evals.add_label --url https://boards.greenhouse.io/acme/jobs/123   # Greenhouse/Lever/Ashby
+python -m evals.add_label                    # anything else: paste the description
+python -m evals.add_label --list
+
+python -m evals.run_eval --mine              # your labels + your config
+python -m evals.run_eval                     # the 5 committed seeds, fictional candidate
+python -m evals.run_eval --history           # every saved run: model, prompt version, agreement
+python -m evals.run_eval --diff RUN_A RUN_B  # which postings changed verdict, fixed or broke
+```
+
+- Your labels go in `evals/labeled_postings.local.jsonl`, which is gitignored.
+  `evals/labeled_postings.jsonl` holds 5 synthetic seeds labeled for the sample candidate.
+- A run reports the agreement rate, a confusion matrix (your verdict against the tool's),
+  and every disagreement with the tool's reasoning.
+- Each run is saved to `evals/runs/` (gitignored) along with:
+  - the matcher, model, and prompt and extraction versions
+  - the thresholds from `eval_thresholds` in `config.yaml`
+  - the git commit and hashes of the labels and facts files
+
+  So when you change a prompt, bump `PROMPT_VERSION`, re-run, and use `--diff`.
+- The `llm` matcher is the pipeline as it runs: extraction, then the tailoring call's fit
+  score, mapped to a verdict by the thresholds. LLM output varies a little from run to run,
+  so treat a one-posting change on a small label set as noise.
+
 ## Google Sheets setup (one time, about 10 minutes)
 
 The script signs in to Google as a **service account**, a robot Google account that can

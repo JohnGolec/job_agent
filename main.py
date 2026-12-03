@@ -15,7 +15,7 @@ from anthropic import Anthropic
 from dotenv import load_dotenv
 
 from extraction import extract_requirements
-from facts import load_facts
+from facts import load_usable_facts
 from redact import redact
 from settings import load_config
 from sources import find_jobs
@@ -42,13 +42,7 @@ def main() -> None:
 
     if not cfg.get("facts_path"):
         sys.exit("Set facts_path in your config (see examples/facts.yaml).")
-    try:
-        facts = load_facts(cfg["facts_path"])
-    except (OSError, ValueError) as e:  # pydantic's ValidationError is a ValueError
-        sys.exit(f"Can't use facts file {cfg['facts_path']}:\n{e}")
-    if not facts.experience:
-        sys.exit(f"{cfg['facts_path']} has no experience entries yet. Resume suggestions are only "
-                 f"allowed when backed by facts, so fill it in first (see examples/facts.yaml).")
+    facts = load_usable_facts(cfg["facts_path"])
 
     client = Anthropic()  # reads ANTHROPIC_API_KEY
     resume = load_resume(cfg["resume_path"], cfg.get("google_credentials", "google-service-account.json"))

@@ -76,6 +76,11 @@ spreadsheet_path: "output/job_tracker.xlsx"
 
 tailoring_dir: "output/tailoring"  # full per-job resume notes go here as Markdown
 
+# ---------- Evaluation (python -m evals.run_eval) ----------
+# How a 1-10 fit score maps to a verdict: >= strong_fit is strong_fit, >= stretch is stretch,
+# anything lower is skip.
+eval_thresholds: {strong_fit: 8, stretch: 5}
+
 # ---------- Claude ----------
 model: "claude-sonnet-5-5"
 max_verify_steps: 6           # tool-call budget for the verification agent per job

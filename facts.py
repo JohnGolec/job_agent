@@ -112,3 +112,16 @@ def load_facts(path: str) -> Facts:
     with p.open(encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     return Facts.model_validate(data)
+
+
+def load_usable_facts(path: str) -> Facts:
+    """load_facts, then exit with a clear message if the file can't back any suggestion."""
+    import sys
+    try:
+        facts = load_facts(path)
+    except (OSError, ValueError) as e:  # pydantic's ValidationError is a ValueError
+        sys.exit(f"Can't use facts file {path}:\n{e}")
+    if not facts.experience:
+        sys.exit(f"{path} has no experience entries yet. Resume suggestions are only allowed when "
+                 f"backed by facts, so fill it in first (see examples/facts.yaml).")
+    return facts

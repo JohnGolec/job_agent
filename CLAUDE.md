@@ -52,6 +52,15 @@ fully remote in the US**. Each run it:
   job boards, public IPs, robots.txt, honest UA), and `apply_report` drops off-allowlist
   URLs. `seniority: manager` means direct reports whatever the title.
 - Live tests are opt-in: `RUN_LIVE_TESTS=1 .venv/bin/python -m pytest -m live`.
+- **Eval harness** (Stage 4, `evals/`): `add_label` (Greenhouse/Lever/Ashby URLs via their
+  public APIs, or a pasted description) and `run_eval` (agreement, confusion matrix,
+  disagreements). Runs are saved in `evals/runs/` (gitignored) with model, prompt and
+  extraction versions and the git commit; see `--history` and `--diff`. The user's labels
+  are `evals/labeled_postings.local.jsonl` (gitignored, run with `--mine`); the committed
+  seeds are synthetic, for the sample candidate. Matchers register in
+  `evals/matchers.MATCHERS`. Baseline on 2026-12-03: `llm` matcher, 4/5 on the seeds; the
+  miss is Brightmoor (hybrid + manager), where the LLM listed both red flags but scored 6
+  (stretch) instead of skip.
 - Model is set in config.yaml (`claude-sonnet-5-5`). Haiku 5.5 was considered and
   rejected for now: the saving is a few dollars a month and tailoring quality matters most.
 
