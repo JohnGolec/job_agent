@@ -103,6 +103,15 @@ fully remote in the US**. Each run it:
   Technologies (repeat posts, never verifiable); consider `max_results_per_query: 10`
   to halve JSearch usage.
 
+- **Agent mode** (Stage 6, opt-in `main.py --agent`, `agent.py`): a manual tool-use loop
+  over search_jobs, fetch_posting (official ATS APIs only, via `ats.py`), verify_posting,
+  extract_requirements, score_fit, draft_resume_changes, save_job and end_run. The
+  orchestrator gets job handles and wrapped, validated data only: never `job.description`,
+  facts or resume text. Keep it that way. Limits are under `agent:` in config. The token
+  budget is enforced on every call by `budget.BudgetedClient`. `tracker.add` happens only in
+  `save_job`, behind code checks. The fixed pipeline stays the default (the user's daily
+  runs). Sample run: 6 steps, about 35k tokens, same 3 rows as the pipeline.
+
 ## Conventions
 - Secrets live in `.env` and `google-service-account.json`; never commit or print them.
   Pass exception text through `redact.redact()` before printing it.

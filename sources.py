@@ -176,25 +176,34 @@ def load_postings_file(path: str) -> list[Job]:
     return jobs
 
 
-def find_jobs(cfg: dict) -> list[Job]:
-    """Run every search on every configured source, filter, and dedupe.
-    With `postings_file` set, read that file instead and call no APIs."""
+def search(query: str, location: str, cfg: dict) -> list[Job]:
+    """One query on every configured source, filtered and de-duplicated. With
+    `postings_file` set, the file's postings are returned instead (the query is ignored)."""
     found: dict[str, Job] = {}
     if cfg.get("postings_file"):
-        for job in load_postings_file(cfg["postings_file"]):
-            if _passes_filters(job, cfg) and job.key not in found:
-                found[job.key] = job
-        return list(found.values())
-    for s in cfg["searches"]:
+        results = load_postings_file(cfg["postings_file"])
+    else:
+        results = []
         for fn in (search_jsearch, search_adzuna):
             try:
-                results = fn(s["query"], s.get("location", ""), cfg)
+                results += fn(query, location, cfg)
             except requests.RequestException as e:
-                print(f"  ! {fn.__name__} failed for '{s['query']}': {redact(e)}")
-                continue
-            for job in results:
-                if _passes_filters(job, cfg) and job.key not in found:
-                    found[job.key] = job
+                print(f"  ! {fn.__name__} failed for '{query}': {redact(e)}")
+    for job in results:
+        if _passes_filters(job, cfg) and job.key not in found:
+            found[job.key] = job
+    return list(found.values())
+
+
+def find_jobs(cfg: dict) -> list[Job]:
+    """Run every configured search, filter, and dedupe. With `postings_file` set, read that
+    file instead and call no APIs."""
+    if cfg.get("postings_file"):
+        return search("", "", cfg)
+    found: dict[str, Job] = {}
+    for s in cfg["searches"]:
+        for job in search(s["query"], s.get("location", ""), cfg):
+            found.setdefault(job.key, job)
     return list(found.values())
 
 

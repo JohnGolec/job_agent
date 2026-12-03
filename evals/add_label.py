@@ -14,72 +14,12 @@ Edit or delete entries by hand in the file: one JSON object per line.
 from __future__ import annotations
 
 import argparse
-import html
-import re
 import sys
 from datetime import date
 from pathlib import Path
 
-import requests
-from bs4 import BeautifulSoup
-
+from ats import fetch_posting
 from evals.labels import MY_LABELS, SAMPLE_LABELS, VERDICTS, LabeledPosting, PostingIn, append_label, load_labels, next_id
-
-_BOARD = r"([A-Za-z0-9][A-Za-z0-9._-]{0,79})"
-_PATTERNS = [
-    ("greenhouse", re.compile(rf"^https?://(?:boards|job-boards)\.greenhouse\.io/{_BOARD}/jobs/(\d+)")),
-    ("lever", re.compile(rf"^https?://jobs\.lever\.co/{_BOARD}/([0-9a-fA-F-]{{36}})")),
-    ("ashby", re.compile(rf"^https?://jobs\.ashbyhq\.com/{_BOARD}/([0-9a-fA-F-]{{36}})")),
-]
-
-
-def _text(html_or_text: str) -> str:
-    soup = BeautifulSoup(html.unescape(html_or_text or ""), "html.parser")
-    return "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
-
-
-def fetch_posting(url: str, get=requests.get) -> tuple[str, PostingIn]:
-    """Return (source, posting) for a Greenhouse, Lever or Ashby job URL."""
-    for source, rx in _PATTERNS:
-        m = rx.match(url.strip())
-        if not m:
-            continue
-        board, job_id = m.groups()
-        if source == "greenhouse":
-            r = get(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}", timeout=20)
-            r.raise_for_status()
-            d = r.json()
-            loc = (d.get("location") or {}).get("name", "")
-            return source, PostingIn(title=d["title"], company=d.get("company_name") or board, location=loc,
-                                     remote="remote" in loc.lower(), description=_text(d.get("content", "")),
-                                     board_url=d.get("absolute_url") or url)
-        if source == "lever":
-            r = get(f"https://api.lever.co/v0/postings/{board}/{job_id}", timeout=20)
-            r.raise_for_status()
-            d = r.json()
-            parts = [d.get("descriptionPlain", "")]
-            parts += [f"{x.get('text', '')}:\n{_text(x.get('content', ''))}" for x in d.get("lists", [])]
-            parts.append(d.get("additionalPlain", ""))
-            cats = d.get("categories") or {}
-            return source, PostingIn(title=d["text"], company=board, location=cats.get("location", ""),
-                                     remote=d.get("workplaceType") == "remote",
-                                     description="\n\n".join(p for p in parts if p).strip(),
-                                     board_url=d.get("hostedUrl") or url)
-        if source == "ashby":
-            r = get(f"https://api.ashbyhq.com/posting-api/job-board/{board}",
-                    params={"includeCompensation": "true"}, timeout=20)
-            r.raise_for_status()
-            d = next((j for j in r.json().get("jobs", []) if j.get("id") == job_id), None)
-            if not d:
-                raise ValueError("That job isn't on the company's Ashby board (it may have closed).")
-            comp = (d.get("compensation") or {}).get("compensationTierSummary", "")
-            return source, PostingIn(title=d["title"], company=board, location=d.get("location", ""),
-                                     remote=bool(d.get("isRemote")) or d.get("workplaceType") == "Remote",
-                                     description=d.get("descriptionPlain") or _text(d.get("descriptionHtml", "")),
-                                     board_url=d.get("jobUrl") or url, salary=comp)
-    raise ValueError("Only Greenhouse, Lever and Ashby job links can be fetched. "
-                     "For other sites, save the description to a file and use --description-file.")
-
 
 def _ask(prompt: str, default: str = "", choices: tuple[str, ...] = ()) -> str:
     hint = f" [{'/'.join(choices)}]" if choices else (f" [{default}]" if default else "")

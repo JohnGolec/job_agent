@@ -104,6 +104,14 @@ tailor_skipped_jobs: false
 model: "claude-sonnet-5-5"
 max_verify_steps: 6           # tool-call budget for the verification agent per job
 
+# Agent mode (python main.py --agent): Claude orchestrates the run with tools. These limits
+# are enforced in code; the run stops when any is reached, keeping jobs already saved.
+agent:
+  max_steps: 40          # orchestrator turns
+  token_budget: 600000   # all Claude calls in the run: orchestrator, extraction, tailoring, verification
+  max_searches: 5        # job-board searches (each JSearch search uses ~2 of your monthly requests)
+  max_jobs: 10           # jobs saved per run (--limit overrides)
+
 # Domains the verification agent's fetch_page may open, besides the company's own domain
 # (taken from the posting). Everything else is refused, as are private/internal addresses.
 fetch_allowed_domains:

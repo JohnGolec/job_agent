@@ -176,6 +176,43 @@ The effects add up to the score, and a table gives each requirement's status and
 reason for it. The tracker's Fit column and Red Flags column come from these rules. A job scored `skip`
 still gets a row, but no tailoring call (`tailor_skipped_jobs: false`), which saves a call.
 
+## Agent mode (optional)
+
+`python main.py --agent` lets Claude orchestrate the run with tools instead of the fixed
+pipeline. The tools are `search_jobs`, `fetch_posting`, `verify_posting`,
+`extract_requirements`, `score_fit`, `draft_resume_changes`, `save_job` and `end_run`. The
+agent decides what to search and which postings to work on. The safety properties are
+enforced in code (`agent.py`):
+
+- **The orchestrator never sees raw posting text or your personal data.** It handles jobs
+  as `j1`, `j2`, …, with posting-derived fields wrapped as untrusted data.
+  `draft_resume_changes` returns counts, not resume text, so even a manipulated
+  orchestrator has nothing personal to leak.
+- **Narrow outward channels.**
+  - Search queries are limited to 2–60 safe characters, and searches are capped per run
+    (each JSearch search uses about 2 of your monthly requests).
+  - `fetch_posting` only calls the official Greenhouse, Lever and Ashby APIs on their fixed
+    hosts, so any other domain is refused.
+  - `verify_posting` uses the verifier's allowlist (see above).
+- **Tracker rules stay in code.**
+  - No duplicates, and existing rows are never touched.
+  - A job is saved only after extraction and scoring, and after a successful draft unless it
+    scored skip.
+  - The age filter still applies.
+- **Limits.** These are set under `agent:` in `config.yaml`:
+  - `max_steps` (orchestrator turns)
+  - `token_budget`, which counts every Claude call in the run (orchestrator, extraction,
+    drafting, verification) through `budget.BudgetedClient`
+  - `max_searches`
+  - `max_jobs` (`--limit` overrides it)
+
+  When any limit runs out, the run stops and keeps the jobs already saved.
+
+On the sample, an agent run takes 6 steps and about 35k tokens and saves the same 3 rows as
+the pipeline. The fixed pipeline remains the default. It's cheaper and fully predictable,
+which suits a daily cron job. Agent mode is there for open-ended runs and as a worked
+example of putting a tool-using agent around untrusted data.
+
 ## Evaluation: does the tool agree with you?
 
 Label postings with your own verdict (`strong_fit`, `stretch` or `skip`) and a one-line

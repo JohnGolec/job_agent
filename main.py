@@ -34,6 +34,8 @@ def main() -> None:
     ap.add_argument("--local", default="auto",
                     help="personal overlay config (default: config.local.yaml next to --config, if present)")
     ap.add_argument("--no-local", action="store_true", help="don't load the personal overlay")
+    ap.add_argument("--agent", action="store_true",
+                    help="let Claude orchestrate the run with tools (see agent.py); --limit caps saved jobs")
     args = ap.parse_args()
 
     load_dotenv()
@@ -49,6 +51,10 @@ def main() -> None:
     resume = load_resume(cfg["resume_path"], cfg.get("google_credentials", "google-service-account.json"))
     tracker = open_tracker(cfg)
     seen = tracker.keys()
+
+    if args.agent:
+        run_agent(cfg, client, facts, resume, tracker, args.limit, do_verify)
+        return
 
     print(f"Reading postings from {cfg['postings_file']}…" if cfg.get("postings_file") else "Searching job boards…")
     jobs = [j for j in find_jobs(cfg) if j.key not in seen]
@@ -89,6 +95,25 @@ def main() -> None:
             print(f"    ! error: {redact(e)}")
 
     print(f"\nDone. Added {added} jobs to {tracker.describe()}; notes in {cfg['tailoring_dir']}/")
+
+
+def run_agent(cfg, client, facts, resume, tracker, limit: int, do_verify: bool) -> None:
+    from agent import AgentRun
+    from budget import BudgetedClient, TokenBudget
+
+    cfg = {**cfg, "verify": do_verify}
+    run = AgentRun(BudgetedClient(client, TokenBudget(None)), cfg, facts, resume, tracker)
+    if limit:
+        run.limits["max_jobs"] = limit
+    run.client.budget.limit = run.limits["token_budget"]
+    print(f"Agent mode: up to {run.limits['max_jobs']} jobs, {run.limits['max_steps']} steps, "
+          f"{run.limits['token_budget']:,} tokens, {run.limits['max_searches']} searches\n")
+    run.run()
+    b = run.client.budget
+    print(f"\nStopped ({run.stop_reason}) after {run.steps} steps. Saved {run.saved_count()} jobs to "
+          f"{tracker.describe()}; {b.used:,} tokens in {b.calls} Claude calls.")
+    if run.summary:
+        print(f"Agent's summary: {run.summary}")
 
 
 if __name__ == "__main__":
