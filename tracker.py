@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from sources import Job
 
@@ -37,6 +38,13 @@ def letter(h: str) -> str:
     return s
 
 
+def safe_link(url: str | None) -> str:
+    """Only http(s) URLs become clickable links; anything else (javascript:, file:, data:...)
+    from board or company data is dropped."""
+    u = (url or "").strip()
+    return u if urlsplit(u).scheme in ("http", "https") and urlsplit(u).netloc else ""
+
+
 def build_row(job: Job, s: dict) -> dict:
     """Column header -> value for one job. Links are raw URLs; each backend
     turns them into clickable 'Open' links its own way."""
@@ -50,10 +58,10 @@ def build_row(job: Job, s: dict) -> dict:
         "Remote": "Yes" if job.remote else "",
         "Salary": job.salary,
         "Source": job.publisher or job.source,
-        "Board Link": job.board_url,
+        "Board Link": safe_link(job.board_url),
         "Board Posted": d(job.board_posted),
         "Verified": job.verified,
-        "Company Link": job.company_url,
+        "Company Link": safe_link(job.company_url),
         "Company Posted": d(job.company_posted),
         "Age (days)": job.age_days(),
         "Verification Notes": job.verify_notes,
@@ -138,7 +146,9 @@ class ExcelTracker:
                     c.hyperlink = val
                     c.font = Font(color="0563C1", underline="single")
             else:
-                ws.cell(row=r, column=COL[h], value=val)
+                c = ws.cell(row=r, column=COL[h], value=val)
+                if isinstance(val, str) and val.startswith("="):
+                    c.data_type = "s"  # posting text, not a formula (openpyxl would store "=..." as one)
         for h in DATES:
             ws.cell(row=r, column=COL[h]).number_format = "yyyy-mm-dd"
         for h in WRAP:

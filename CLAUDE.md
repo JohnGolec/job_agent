@@ -21,6 +21,8 @@ to-dos) lives in the gitignored CLAUDE.local.md.
 `main.py --agent` runs the same steps as tools under a Claude orchestrator (`agent.py`).
 
 ## Invariants: don't break these
+- **Spreadsheet output stays inert.** Only http(s) URLs become links (`tracker.safe_link`);
+  formula-like text is stored as text in both backends.
 - **Tracker is append-only.** Existing rows are never overwritten, and dedup uses the hidden
   `Key` column. The user edits Date Applied (their "applied" field; rows turn green), Status
   and My Notes by hand. A saved row is never redone unless the user deletes it, so never save
@@ -101,10 +103,14 @@ to-dos) lives in the gitignored CLAUDE.local.md.
 - Branch `portfolio-hardening` holds the seven hardening stages, each committed after the
   user's review. The real pipeline was confirmed end to end against the live APIs after the
   stages.
-- Checks: 180 tests (coverage 74%, floor 70%), ruff, mypy and pip-audit, all clean and run in
+- Checks: 183 tests (coverage 76%, floor 70%), ruff, mypy and pip-audit, all clean and run in
   CI (`.github/workflows/ci.yml`: read-only, no secrets, actions pinned to SHAs).
+- THREAT_MODEL.md lists every threat with its mitigation and test; update it when a control
+  changes. `examples/sample_output/` holds a generated sample run, plus a guardrail demo built
+  from the test fixture; regenerate both if note formats change.
 - Open ideas, not done:
-  - tests for the Excel tracker's append-only and dedup behavior (the biggest coverage gap)
+  - narrow the gspread scopes to `spreadsheets` (THREAT_MODEL T17)
+  - a lockfile for reproducible installs (THREAT_MODEL T16)
   - `max_results_per_query: 10` to halve JSearch usage
   - caching extractions by description hash, to make eval re-runs cheaper
   - excluding companies that repost endlessly and never verify

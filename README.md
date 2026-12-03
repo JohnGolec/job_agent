@@ -46,6 +46,10 @@ Output looks like this:
 The tracker is `output/job_tracker.xlsx`, and there's one note per job in
 `output/tailoring/`. Each note holds the extracted requirements, the score breakdown, the
 grounded resume edits with the fact IDs behind them, and anything the guardrail rejected.
+**To see the results without running anything, browse
+[`examples/sample_output/`](examples/sample_output/)**, which includes a
+[guardrail demo](examples/sample_output/guardrail_demo.md) where invented experience gets
+rejected.
 
 ## Architecture
 
@@ -86,6 +90,9 @@ All Claude calls use the official `anthropic` SDK. Extraction and tailoring use 
 outputs (`messages.parse` with Pydantic models), so the API constrains responses to a schema.
 
 ## Design decisions
+
+The full threat model (assets, trust boundaries, 17 threats with mitigations, tests and
+residual risk) is in [THREAT_MODEL.md](THREAT_MODEL.md). The main decisions:
 
 ### 1. Grounding guardrail: no invented experience
 
@@ -313,8 +320,8 @@ Each run prints tokens and estimated cost per job and in total, and appends a li
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                         # 180 tests, no network or API calls
-pytest -q --cov                   # with coverage (application code ~74%; CI fails below 70%)
+pytest -q                         # 183 tests, no network or API calls
+pytest -q --cov                   # with coverage (application code ~76%; CI fails below 70%)
 ruff check .                      # lint, including security rules (bandit-style S checks)
 mypy                              # type check
 pip-audit                         # known-vulnerable dependencies
@@ -323,6 +330,10 @@ RUN_LIVE_TESTS=1 pytest -m live   # real-API prompt-injection checks (a few cent
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests with coverage, and
 `pip-audit` on every push. It has read-only permissions, uses no secrets, and pins actions to commit SHAs.
+
+## License
+
+[MIT](LICENSE)
 
 ## Limitations
 
