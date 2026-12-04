@@ -26,6 +26,7 @@ from sources import find_jobs
 from tailor import load_resume, tailor_or_skip, write_tailoring_note
 from tracker import open_tracker
 from verifier import verify
+from watchlist import find_watched, max_age_days
 
 
 def main() -> None:
@@ -65,7 +66,14 @@ def main() -> None:
         return
 
     print(f"Reading postings from {cfg['postings_file']}…" if cfg.get("postings_file") else "Searching job boards…")
-    jobs = [j for j in find_jobs(cfg) if j.key not in seen]
+    # Watched companies' own boards first: when the same job also comes from an aggregator,
+    # the pre-verified copy with the full description wins the dedup.
+    if cfg.get("watch_companies") and not cfg.get("postings_file"):
+        print(f"Checking {len(cfg['watch_companies'])} watched company boards…")
+    found: dict = {}
+    for j in find_watched(cfg) + find_jobs(cfg):
+        found.setdefault(j.key, j)
+    jobs = [j for j in found.values() if j.key not in seen]
     if not jobs:
         print("No new postings matched your criteria.")
         log_usage(cfg.get("usage_log"), {"mode": "pipeline", "jobs_added": 0, **client.budget.record(pricing),
@@ -80,11 +88,12 @@ def main() -> None:
         print(f"[{i}/{len(jobs)}] {job.title} — {job.company}")
         before = (client.budget.used, client.budget.cost(pricing))
         try:
-            if do_verify:
+            if do_verify and job.source != "Watchlist":  # watch-list jobs come from the company's own board
                 verify(job, client, cfg)
+            if do_verify or job.source == "Watchlist":
                 print(f"    {job.verified}" + (f" (posted {job.company_posted.date()})" if job.company_posted else ""))
             age = job.age_days()
-            if age is not None and age > cfg.get("max_age_days", 999):
+            if age is not None and age > max_age_days(job, cfg):
                 print(f"    skipped: {age} days old on the company site")
                 continue
             reqs = extract_requirements(job, client, cfg)

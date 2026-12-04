@@ -10,6 +10,9 @@ to-dos) lives in the gitignored CLAUDE.local.md.
 1. **Find** (`sources.py`): JSearch on RapidAPI (LinkedIn, Indeed, Glassdoor, ZipRecruiter
    via Google for Jobs) plus optional Adzuna, or a JSON Lines `postings_file` (the sample).
    Filters and dedup by normalized company|title. No scraping of sites whose terms forbid it.
+   `watchlist.py` also searches `watch_companies` boards (Greenhouse/Lever/Ashby public APIs)
+   directly; those jobs come pre-verified, win the dedup, and can have `watch_max_age_days`.
+   Pipeline only, not `--agent`.
 2. **Verify** (`verifier.py`): the Greenhouse/Lever/Ashby public JSON boards first, then a
    Claude tool-use agent (`check_ats_board`, `fetch_page`, `report`) when that misses.
 3. **Extract** (`extraction.py`): quarantined Claude call to the strict `PostingRequirements`.
@@ -84,8 +87,8 @@ to-dos) lives in the gitignored CLAUDE.local.md.
 ## Learned from live runs
 - **JSearch** lives at `/search-v2`, and the job list is nested under `data.jobs`. The old
   `/search` path returns 404. The free plan is 200 requests a month; each search uses 2
-  requests at `max_results_per_query: 20`, so a full run costs about 10. v2 appears to ignore
-  `remote_jobs_only`, so the local `remote_only` filter applies. City and state are often
+  requests at `max_results_per_query: 20`, so a full run (7 searches) costs about 14. v2
+  appears to ignore `remote_jobs_only`, so the local `remote_only` filter applies. City and state are often
   empty, so location falls back to `job_location`.
 - **Adzuna** descriptions are truncated to about 500 characters, and its remote flag is just a
   keyword match. Its salary sometimes has min = max, probably an estimate.
@@ -97,13 +100,19 @@ to-dos) lives in the gitignored CLAUDE.local.md.
   sometimes runs `python main.py --limit 3 2>&1 | tee run.log` (`run.log` is gitignored), so
   read `run.log` when asked to review a run. `logs/usage.jsonl` also records every run.
 - Many career sites render jobs with JavaScript, so "Couldn't check" is common.
+- **Watched boards.** Companies keep roles listed for months (Anthropic's security roles had a
+  median age of 86 days), so `max_age_days: 21` drops most of them; `watch_max_age_days` is
+  separate for that reason. The broad `security` search matches GRC, sales, legal and
+  physical-security titles, so the user narrows watched boards with `watch_title_keywords`
+  and excludes `grc`, `sales`, `compliance` and `physical` by title. Most big employers
+  (Microsoft, Google, Amazon, CrowdStrike, defense contractors) aren't on these ATSs.
 - A real one-job run costs about $0.04 (extraction, tailoring and verification calls).
 
-## Status (as of 2026-12-03)
-- Branch `portfolio-hardening` holds the seven hardening stages, each committed after the
-  user's review. The real pipeline was confirmed end to end against the live APIs after the
-  stages.
-- Checks: 183 tests (coverage 76%, floor 70%), ruff, mypy and pip-audit, all clean and run in
+## Status (as of 2026-12-04)
+- `main` holds the seven hardening stages (each committed after the user's review) and the
+  follow-ups since, including the watched-company source. The real pipeline was confirmed
+  end to end against the live APIs after the stages.
+- Checks: 198 tests (coverage 77%, floor 70%), ruff, mypy and pip-audit, all clean and run in
   CI (`.github/workflows/ci.yml`: read-only, no secrets, actions pinned to SHAs).
 - THREAT_MODEL.md lists every threat with its mitigation and test; update it when a control
   changes. `examples/sample_output/` holds a generated sample run, plus a guardrail demo built

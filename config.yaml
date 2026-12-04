@@ -17,6 +17,10 @@ searches:
     location: "United States"
   - query: "security engineer"
     location: "United States"
+  - query: "security"
+    location: "United States"
+  - query: "cybersecurity"
+    location: "United States"
 
 remote_only: true             # only postings the boards mark as remote
 country: "us"
@@ -46,7 +50,22 @@ exclude_title_keywords:
   - "hybrid"
   - "on-site"
   - "onsite"
+  - "grc"                     # governance, risk and compliance roles
+  - "sales"
+  - "compliance"
+  - "physical"                # physical security
 max_age_days: 21              # skip postings older than this (company date if verified)
+
+# ---------- Companies to search directly ----------
+# Companies whose careers pages run on Greenhouse, Lever or Ashby can be searched through
+# those systems' public job-board APIs: one cached request per company, no job-board quota,
+# and the jobs come pre-verified. The board name is in any of their job links:
+#   boards.greenhouse.io/<board>/…   jobs.lever.co/<board>/…   jobs.ashbyhq.com/<board>/…
+# The same filters apply. A location naming only a country ("United States") counts as
+# possibly remote; the posting text decides. Put your own list in config.local.yaml.
+watch_companies: []           # e.g. - {name: Acme, provider: greenhouse, board: acme}
+watch_title_keywords: []      # titles to keep (whole words); empty = the search queries above
+watch_max_age_days: null      # roles stay listed for months on company boards; null = max_age_days
 
 # Claude checks each description against these and lists conflicts under
 # "Red Flags" (boards often mislabel hybrid jobs as remote, or leads as ICs).

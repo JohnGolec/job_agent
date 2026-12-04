@@ -60,6 +60,8 @@ flowchart LR
         S[Company careers sites<br/>Greenhouse/Lever/Ashby APIs]
     end
     B --> F[sources.py<br/>search + filters + dedup]
+    S --> W[watchlist.py<br/>watched companies' boards,<br/>pre-verified]
+    W --> X
     F --> V[verifier.py<br/>ATS check, then tool-use agent<br/>via safe_fetch allowlist]
     S --> V
     V --> X[extraction.py<br/>quarantined LLM call:<br/>no tools, no personal data]
@@ -75,6 +77,7 @@ flowchart LR
 |---|---|
 | `main.py` | Entry point: the fixed pipeline (default) or `--agent` mode |
 | `sources.py` | JSearch and Adzuna APIs, or a JSON Lines postings file; filters and dedup |
+| `watchlist.py` | Search chosen companies' own Greenhouse/Lever/Ashby boards directly |
 | `verifier.py`, `safe_fetch.py` | Verify on the company's ATS; the agentic fallback can only fetch allowlisted public hosts |
 | `untrusted.py` | Sanitize, nonce-delimit and flag untrusted text |
 | `extraction.py` | Quarantined extraction into the strict `PostingRequirements` schema |
@@ -256,9 +259,27 @@ google_sheet: "https://docs.google.com/spreadsheets/d/…"
 tailoring_dir: "tailoring"
 scoring:
   min_salary: 150000              # any scoring weight can be overridden here
+watch_companies:                  # optional: search these companies' own boards too
+  - {name: Acme, provider: greenhouse, board: acme}
+watch_max_age_days: 90            # company boards keep roles listed while they're open
 ```
 
 `python main.py --no-local` ignores the overlay and runs the committed sample.
+
+### Watched companies
+
+Greenhouse, Lever and Ashby publish each company's open jobs through public JSON APIs.
+Companies listed under `watch_companies` are searched there directly. Each board costs one
+cached request and none of the JSearch quota. The jobs come pre-verified because they're on
+the company's own board, and each description is complete. The board name is in any job
+link: `boards.greenhouse.io/<board>/…`, `jobs.lever.co/<board>/…` or
+`jobs.ashbyhq.com/<board>/…`.
+
+Titles are matched against `watch_title_keywords` (the search queries if it's empty), then
+the usual filters apply. A location that names only a country ("United States") is kept
+with `remote_only`, and the posting text decides whether the role is remote. Companies on
+Workday, iCIMS or custom careers sites have no such API, so they're found only through the
+aggregators. Watched companies are searched in the fixed pipeline, not in `--agent` mode.
 
 ### Your facts: `facts.yaml`
 
@@ -356,5 +377,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests with c
   - JSearch v2 ignores its own remote filter, so the local filter applies.
   - Adzuna descriptions are truncated to about 500 characters.
   - Board dates reflect indexing, so the company's own date is preferred when found.
+  - Watched boards cover only companies on Greenhouse, Lever or Ashby. Many large
+    employers use Workday or their own sites.
 - **The model can vary.** Extraction is an LLM call. Scoring is deterministic given an
   extraction, but two extractions of the same posting can differ slightly.

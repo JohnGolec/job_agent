@@ -38,11 +38,12 @@ STATUSES = ("Verified", "Not found on company site", "Couldn't check")
 # ---------------- ATS lookups ----------------
 
 def ats_jobs(provider: str, board: str) -> list[dict]:
-    """Return [{title, url, posted, location}] from a public ATS board, or []. Cached briefly:
+    """Return [{id, title, url, posted, location}] from a public ATS board, or []. Cached briefly:
     the quick check tries several guesses per company and the agent may look again."""
     if provider not in PROVIDERS or not _BOARD_NAME.match(board or "") or ".." in board:
         return []  # the board name goes into a URL path; the agent supplies it
-    return cached("ats_board", {"provider": provider, "board": board}, lambda: _ats_jobs(provider, board))
+    # "v": 2 since listings gained "id"; older cached listings are fetched again
+    return cached("ats_board", {"provider": provider, "board": board, "v": 2}, lambda: _ats_jobs(provider, board))
 
 
 def _ats_jobs(provider: str, board: str) -> list[dict]:
@@ -52,7 +53,7 @@ def _ats_jobs(provider: str, board: str) -> list[dict]:
             if r.status_code != 200:
                 return []
             return [{
-                "title": j["title"], "url": j.get("absolute_url", ""),
+                "id": str(j.get("id", "")), "title": j["title"], "url": j.get("absolute_url", ""),
                 "posted": j.get("first_published") or j.get("updated_at"),
                 "location": (j.get("location") or {}).get("name", ""),
             } for j in r.json().get("jobs", [])]
@@ -61,7 +62,7 @@ def _ats_jobs(provider: str, board: str) -> list[dict]:
             if r.status_code != 200 or not isinstance(r.json(), list):
                 return []
             return [{
-                "title": j["text"], "url": j.get("hostedUrl", ""),
+                "id": str(j.get("id", "")), "title": j["text"], "url": j.get("hostedUrl", ""),
                 "posted": j.get("createdAt", 0) / 1000 if j.get("createdAt") else None,
                 "location": (j.get("categories") or {}).get("location", ""),
             } for j in r.json()]
@@ -70,7 +71,7 @@ def _ats_jobs(provider: str, board: str) -> list[dict]:
             if r.status_code != 200:
                 return []
             return [{
-                "title": j["title"], "url": j.get("jobUrl", ""),
+                "id": str(j.get("id", "")), "title": j["title"], "url": j.get("jobUrl", ""),
                 "posted": j.get("publishedAt"), "location": j.get("location", ""),
             } for j in r.json().get("jobs", [])]
     except (requests.RequestException, ValueError, KeyError):
