@@ -40,6 +40,14 @@ def test_ashby():
     assert source == "ashby" and p.title == "AI Security" and p.remote
 
 
+def test_ashby_posting_without_listed_pay():
+    uid = "0f5c2b1e-1111-2222-3333-444455556666"
+    get = fake_get({"jobs": [{"id": uid, "title": "AppSec", "location": "US", "isRemote": True, "descriptionPlain": "x",
+                              "jobUrl": "u", "compensation": {"compensationTierSummary": None}}]})
+    _, p = al.fetch_posting(f"https://jobs.ashbyhq.com/acme/{uid}", get=get)
+    assert p.salary == ""
+
+
 @pytest.mark.parametrize("url", ["https://www.linkedin.com/jobs/view/1", "https://boards.greenhouse.io/../jobs/1",
                                  "http://169.254.169.254/latest"])
 def test_other_urls_are_refused(url):

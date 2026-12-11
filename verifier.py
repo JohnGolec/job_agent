@@ -38,12 +38,12 @@ STATUSES = ("Verified", "Not found on company site", "Couldn't check")
 # ---------------- ATS lookups ----------------
 
 def ats_jobs(provider: str, board: str) -> list[dict]:
-    """Return [{id, title, url, posted, location}] from a public ATS board, or []. Cached briefly:
+    """Return [{id, title, url, posted, location, remote}] from a public ATS board, or []. Cached briefly:
     the quick check tries several guesses per company and the agent may look again."""
     if provider not in PROVIDERS or not _BOARD_NAME.match(board or "") or ".." in board:
         return []  # the board name goes into a URL path; the agent supplies it
-    # "v": 2 since listings gained "id"; older cached listings are fetched again
-    return cached("ats_board", {"provider": provider, "board": board, "v": 2}, lambda: _ats_jobs(provider, board))
+    # "v": 3 since listings gained "id" and "remote"; older cached listings are fetched again
+    return cached("ats_board", {"provider": provider, "board": board, "v": 3}, lambda: _ats_jobs(provider, board))
 
 
 def _ats_jobs(provider: str, board: str) -> list[dict]:
@@ -65,6 +65,7 @@ def _ats_jobs(provider: str, board: str) -> list[dict]:
                 "id": str(j.get("id", "")), "title": j["text"], "url": j.get("hostedUrl", ""),
                 "posted": j.get("createdAt", 0) / 1000 if j.get("createdAt") else None,
                 "location": (j.get("categories") or {}).get("location", ""),
+                "remote": j.get("workplaceType") == "remote",
             } for j in r.json()]
         if provider == "ashby":
             r = requests.get(f"https://api.ashbyhq.com/posting-api/job-board/{board}", timeout=15)
@@ -73,6 +74,7 @@ def _ats_jobs(provider: str, board: str) -> list[dict]:
             return [{
                 "id": str(j.get("id", "")), "title": j["title"], "url": j.get("jobUrl", ""),
                 "posted": j.get("publishedAt"), "location": j.get("location", ""),
+                "remote": bool(j.get("isRemote")),
             } for j in r.json().get("jobs", [])]
     except (requests.RequestException, ValueError, KeyError):
         pass

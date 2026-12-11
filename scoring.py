@@ -13,6 +13,8 @@ How it works:
    - partial: it names some tools/skills you have and some you don't, or about half of its
      words appear in your facts
    - met: everything it names is in your facts (or most of its words are)
+   - ignored: a generic soft-skill item ("excellent communication skills", "comfort with
+     ambiguity") that names no skill or tool. It is listed but left out of coverage.
 2. Coverage = (met + partial_credit * partial) / count, separately for required and
    preferred. Base score = 1 + 9 * (w_required * required + w_preferred * preferred).
 3. Adjustments: a penalty per blocked required item; a seniority outside your targets; an
@@ -43,6 +45,18 @@ DEFAULT_WEIGHTS: dict = {
     "min_salary": None,
     "low_salary_penalty": 1.0,
     "thresholds": {"strong_fit": 8, "stretch": 5},
+    # Requirements built around one of these phrases, naming no skill or tool, are ignored.
+    # Set ignore_generic to false to score them like any other item.
+    "ignore_generic": True,
+    "generic_phrases": [
+        "communication", "communicator", "collaboration", "collaborative", "collaborate", "interpersonal",
+        "team player", "teamwork", "self-starter", "self starter", "self-motivated", "proactive",
+        "ambiguity", "fast-paced", "fast paced", "attention to detail", "detail-oriented", "problem-solving",
+        "problem solving", "critical thinking", "curiosity", "curious", "passion", "passionate",
+        "growth mindset", "work independently", "ownership", "adaptable", "adaptability",
+        "learn quickly", "eager to learn", "positive attitude", "influence without authority",
+        "without authority", "iterate quickly", "iterating quickly",
+    ],
 }
 
 _STOPWORDS = frozenset({
@@ -62,7 +76,7 @@ _YEARS = re.compile(r"(\d+)\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\b", re.IGNORE
 class ItemStatus:
     kind: str       # "required" or "preferred"
     text: str
-    status: str     # met | partial | missing | blocked
+    status: str     # met | partial | missing | blocked | ignored
     reason: str
 
 
@@ -115,6 +129,10 @@ class _Matcher:
         known = [n for n in self.names if self._has(phrase, n)]
         known += [t for t in self.lexicon.found_in(phrase) if t not in known and mentions(self.corpus, t)]
         unknown = [t for t in self.lexicon.found_in(phrase) if not mentions(self.corpus, t)]
+        if not m and not known and not unknown and self.w["ignore_generic"]:
+            generic = [g for g in self.w["generic_phrases"] if mentions(phrase, g)]
+            if generic:
+                return ItemStatus(kind, phrase, "ignored", f"generic requirement ('{generic[0]}'), not scored")
         if known and not unknown:
             return ItemStatus(kind, phrase, "met", f"{years_ok}you have {', '.join(sorted(set(known), key=str.lower))}")
         if known and unknown:
@@ -133,6 +151,7 @@ class _Matcher:
 
 
 def _coverage(items: list[ItemStatus], partial_credit: float) -> float | None:
+    items = [i for i in items if i.status != "ignored"]
     if not items:
         return None
     pts = sum(1.0 if i.status == "met" else partial_credit if i.status == "partial" else 0.0 for i in items)
@@ -208,6 +227,6 @@ def score_fit(reqs: PostingRequirements, facts: Facts, weights: dict | None = No
 def _fmt_cov(items: list[ItemStatus], cov: float | None) -> str:
     if cov is None:
         return "none listed (counted as 50%)"
-    counts = {s: sum(i.status == s for i in items) for s in ("met", "partial", "missing", "blocked")}
+    counts = {s: sum(i.status == s for i in items) for s in ("met", "partial", "missing", "blocked", "ignored")}
     detail = ", ".join(f"{n} {s}" for s, n in counts.items() if n)
     return f"{cov:.0%} ({detail})"

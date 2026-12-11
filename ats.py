@@ -56,7 +56,7 @@ def fetch_posting(url: str, get=requests.get) -> tuple[str, PostingIn]:
         d = next((j for j in listing.get("jobs", []) if j.get("id") == job_id), None)
         if not d:
             raise ValueError("That job isn't on the company's Ashby board (it may have closed).")
-        comp = (d.get("compensation") or {}).get("compensationTierSummary", "")
+        comp = (d.get("compensation") or {}).get("compensationTierSummary") or ""  # null when no pay listed
         return source, PostingIn(title=d["title"], company=board, location=d.get("location", ""),
                                  remote=bool(d.get("isRemote")) or d.get("workplaceType") == "Remote",
                                  description=d.get("descriptionPlain") or _text(d.get("descriptionHtml", "")),

@@ -6,7 +6,7 @@ import requests
 import verifier
 from ats import is_ats_url
 from evals.labels import PostingIn
-from watchlist import country_wide, find_watched, max_age_days, title_matches
+from watchlist import country_wide, find_watched, max_age_days, outside_country, title_matches
 
 UUID = "0b7d3e8e-1111-4a5b-9c2d-3e4f5a6b7c8d"
 RECENT = (datetime.now(UTC) - timedelta(days=2)).isoformat()
@@ -168,3 +168,30 @@ def test_watched_jobs_can_have_their_own_age_limit():
     assert max_age_days(job, CFG) == 21  # unset: the usual limit
     job.source = "JSearch"
     assert max_age_days(job, {**CFG, "watch_max_age_days": 90}) == 21  # aggregator jobs keep the usual limit
+
+
+def test_jobs_outside_the_us_are_dropped_before_fetching():
+    rows = listing(("1", "AppSec Engineer I", "Remote - Mexico"), ("2", "AppSec Engineer II", "London, UK; Remote - UK"),
+                   ("3", "AppSec Engineer III", "Remote - US: Select locations"), ("4", "AppSec Engineer IV", "US-CA-Dublin"),
+                   ("5", "AppSec Engineer V", "Toronto; Remote - United States"))
+    fetch = Fetch({k: {"title": f"AppSec Engineer {r}", "company": "acme", "location": loc, "remote": True}
+                   for k, r, loc in [("3", "III", "Remote - US: Select locations"), ("4", "IV", "US-CA-Dublin"),
+                                     ("5", "V", "Toronto; Remote - United States")]})
+    jobs = find_watched({**CFG, "country": "us"}, lambda p, b: rows, fetch)
+    assert sorted(j.title for j in jobs) == ["AppSec Engineer III", "AppSec Engineer IV", "AppSec Engineer V"]
+    assert len(fetch.urls) == 3  # the foreign listings were never fetched
+    assert outside_country("Remote - Costa Rica", "us") and not outside_country("Remote - Costa Rica", "de")
+    assert not outside_country("San Francisco, CA", "us")
+
+
+def test_listing_remote_flag_picks_the_remote_copy_of_a_multi_city_role():
+    rows = [{"id": UUID, "title": "Staff Product Security Engineer", "url": "", "posted": RECENT, "location": "New York",
+             "remote": False},
+            {"id": UUID.replace("1111", "2222"), "title": "Staff Product Security Engineer", "url": "", "posted": RECENT,
+             "location": "San Francisco", "remote": True}]
+    fetch = Fetch({UUID.replace("1111", "2222"): {"title": "Staff Product Security Engineer", "company": "acme",
+                                                  "location": "San Francisco", "remote": True}})
+    cfg = {**CFG, "watch_companies": [{"provider": "ashby", "board": "acme"}],
+           "watch_title_keywords": ["product security"]}
+    (job,) = find_watched(cfg, lambda p, b: rows, fetch)
+    assert fetch.urls == [f"https://jobs.ashbyhq.com/acme/{UUID.replace('1111', '2222')}"] and job.remote

@@ -12,6 +12,8 @@ to-dos) lives in the gitignored CLAUDE.local.md.
    Filters and dedup by normalized company|title. No scraping of sites whose terms forbid it.
    `watchlist.py` also searches `watch_companies` boards (Greenhouse/Lever/Ashby public APIs)
    directly; those jobs come pre-verified, win the dedup, and can have `watch_max_age_days`.
+   With `country: us` it drops roles located only abroad (remote roles abroad would otherwise
+   score as remote).
    Pipeline only, not `--agent`.
 2. **Verify** (`verifier.py`): the Greenhouse/Lever/Ashby public JSON boards first, then a
    Claude tool-use agent (`check_ats_board`, `fetch_page`, `report`) when that misses.
@@ -63,6 +65,8 @@ to-dos) lives in the gitignored CLAUDE.local.md.
   `main.py` exits while the facts file has no experience entries.
 - **Scoring.** Weights are under `scoring:` in config.yaml, and the user overrides them in
   config.local.yaml. Dealbreakers (hybrid/onsite, manager and above) cap the score at 3.
+  Generic soft-skill requirements that name no skill or tool are marked `ignored` and left
+  out of coverage (`ignore_generic`, `generic_phrases`).
   `seniority: manager` means direct reports, whatever the title. `facts.years_experience`
   drives "N+ years" checks. Jobs scored skip get a row but no tailoring call
   (`tailor_skipped_jobs: false`, the user's choice).
@@ -112,7 +116,7 @@ to-dos) lives in the gitignored CLAUDE.local.md.
 - `main` holds the seven hardening stages (each committed after the user's review) and the
   follow-ups since, including the watched-company source. The real pipeline was confirmed
   end to end against the live APIs after the stages.
-- Checks: 198 tests (coverage 77%, floor 70%), ruff, mypy and pip-audit, all clean and run in
+- Checks: 205 tests (coverage 77%, floor 70%), ruff, mypy and pip-audit, all clean and run in
   CI (`.github/workflows/ci.yml`: read-only, no secrets, actions pinned to SHAs).
 - THREAT_MODEL.md lists every threat with its mitigation and test; update it when a control
   changes. `examples/sample_output/` holds a generated sample run, plus a guardrail demo built

@@ -277,7 +277,9 @@ link: `boards.greenhouse.io/<board>/…`, `jobs.lever.co/<board>/…` or
 
 Titles are matched against `watch_title_keywords` (the search queries if it's empty), then
 the usual filters apply. A location that names only a country ("United States") is kept
-with `remote_only`, and the posting text decides whether the role is remote. Companies on
+with `remote_only`, and the posting text decides whether the role is remote. With
+`country: "us"`, roles whose location names only places abroad ("Remote - Mexico", "London,
+UK") are dropped, and when a role is listed in several cities the remote copy is used. Companies on
 Workday, iCIMS or custom careers sites have no such API, so they're found only through the
 aggregators. Watched companies are searched in the fixed pipeline, not in `--agent` mode.
 

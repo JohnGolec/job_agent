@@ -141,3 +141,37 @@ def test_hybrid_allowed_when_not_a_dealbreaker(facts):
     r = score_fit(reqs(remote_policy="hybrid"), facts, {"dealbreakers": {"remote_policy": ["onsite"]}})
     assert r.verdict == "strong_fit"
     assert r.red_flags == ()
+
+
+# ---- generic requirements ----
+
+GENERIC = ["Excellent communication and collaboration skills", "Comfort working with ambiguity",
+           "Proactive approach to solving complex security challenges"]
+
+
+def test_generic_requirements_are_ignored_and_left_out_of_coverage(facts):
+    plain = score_fit(reqs(required_skills=["Python"]), facts)
+    with_generic = score_fit(reqs(required_skills=["Python", *GENERIC]), facts)
+    for g in GENERIC:
+        assert status(with_generic, g).status == "ignored"
+    assert with_generic.score == plain.score
+    assert "3 ignored" in with_generic.rules[0].detail
+    assert sum(r.effect for r in with_generic.rules) == pytest.approx(with_generic.score, abs=0.05)
+
+
+def test_generic_wording_around_a_real_skill_is_still_scored(facts):
+    r = score_fit(reqs(required_skills=["Communicating Kubernetes risk", "Python collaboration tooling",
+                                        "5+ years of cross-team collaboration"]), facts)
+    assert status(r, "Communicating Kubernetes risk").status == "blocked"
+    assert status(r, "Python collaboration tooling").status == "met"
+    assert status(r, "5+ years of cross-team collaboration").status != "ignored"
+
+
+def test_all_generic_counts_as_none_listed(facts):
+    r = score_fit(reqs(required_skills=GENERIC), facts)
+    assert "none listed" in r.rules[0].detail
+
+
+def test_ignoring_generic_requirements_can_be_turned_off(facts):
+    r = score_fit(reqs(required_skills=["Python", *GENERIC]), facts, {"ignore_generic": False})
+    assert all(status(r, g).status != "ignored" for g in GENERIC)

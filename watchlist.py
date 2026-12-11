@@ -13,6 +13,7 @@ the fixed ATS URL patterns, so a malformed id is refused rather than followed.
 """
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 import requests
@@ -49,8 +50,33 @@ def country_wide(location: str) -> bool:
     return _words(location).strip() in _COUNTRY_WIDE
 
 
+# Remote roles abroad pass remote_only, and extraction would score them as remote, so with
+# country "us" a watched job whose location names only places outside the US is dropped.
+_ABROAD = re.compile(
+    r"\b(canada|toronto|vancouver|montreal|mexico|costa rica|brazil|argentina|colombia|chile|"
+    r"united kingdom|uk|england|scotland|london|ireland|france|paris|germany|berlin|munich|"
+    r"netherlands|amsterdam|belgium|spain|madrid|barcelona|portugal|lisbon|italy|poland|warsaw|"
+    r"krakow|croatia|finland|helsinki|sweden|stockholm|norway|denmark|copenhagen|switzerland|"
+    r"zurich|austria|czech|prague|romania|israel|tel aviv|india|bangalore|bengaluru|hyderabad|"
+    r"pune|singapore|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|china|"
+    r"hong kong|taiwan|philippines|emea|apac|latam|europe)\b", re.I)
+_US = re.compile(r"united states|\busa?\b|\bu\.s\.", re.I)
+
+
+def outside_country(location: str, country: str | None) -> bool:
+    """True when country is "us" and the location names only places outside the US."""
+    if (country or "").lower() != "us" or not location:
+        return False
+    return bool(_ABROAD.search(location)) and not _US.search(location)
+
+
 def _is_remote_hint(location: str) -> bool:
     return "remote" in location.lower() or country_wide(location)
+
+
+def _listed_remote(p: dict) -> bool:
+    """Remote per the listing: Ashby and Lever flag it, Greenhouse only says so in the location."""
+    return bool(p.get("remote")) or _is_remote_hint(p.get("location", ""))
 
 
 def max_age_days(job: Job, cfg: dict) -> int:
@@ -84,16 +110,17 @@ def find_watched(cfg: dict, list_jobs=ats_jobs, fetch=fetch_posting) -> list[Job
         for p in listing:
             if not title_matches(p.get("title", ""), keywords):
                 continue
+            if outside_country(p.get("location", ""), cfg.get("country")):
+                continue
             posted = _parse_dt(p.get("posted"))
             if posted and (datetime.now(UTC) - posted).days > max_age:  # skip before fetching
                 continue
             t = _words(p["title"])
-            if t not in picked or (_is_remote_hint(p.get("location", ""))
-                                   and not _is_remote_hint(picked[t].get("location", ""))):
+            if t not in picked or (_listed_remote(p) and not _listed_remote(picked[t])):
                 picked[t] = p
         for p in picked.values():
             job = _to_job(provider, board, name, p, fetch)
-            if job is None:
+            if job is None or outside_country(job.location, cfg.get("country")):
                 continue
             wide = country_wide(job.location)
             if _passes_filters(job, {**cfg, "remote_only": cfg.get("remote_only") and not wide,

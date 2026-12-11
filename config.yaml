@@ -115,6 +115,7 @@ scoring:
   min_salary: null                  # yearly pay floor, e.g. 150000; null to ignore
   low_salary_penalty: 1.0
   thresholds: {strong_fit: 8, stretch: 5}    # score -> verdict (also used by the eval)
+  ignore_generic: true              # leave soft-skill items ("communication skills") out of the score
 
 # Jobs the rules score as "skip" still get a tracker row (score, red flags) but no
 # tailoring call, which saves a Claude call each. Set true to tailor them anyway.
